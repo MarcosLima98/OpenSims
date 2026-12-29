@@ -47,7 +47,7 @@ func janela_mods(lista: Array, aviso := "") -> void:
 	var h = hor(); v.add_child(h); h.add_child(ficha("Instalar de um .zip", false, func(): quer.emit("instalar_mod", null))); h.add_child(ficha("Abrir a pasta de mods", false, func(): quer.emit("pasta_mods", null)))
 
 # ---------- criação ----------
-func criacao(ap: Dictionary, nome_fixo := "") -> void: Criacao.montar(self, ap, nome_fixo)
+func criacao(ap: Dictionary, nome_fixo := "", novo := {}) -> void: Criacao.montar(self, ap, nome_fixo, novo)
 func erro_criacao(t: String) -> bool:
 	if tela_cria: (tela_cria.find_child("erro", true, false) as Label).text = t; return true
 	return false
@@ -70,7 +70,7 @@ func fala(quem: String, t: String) -> void:
 func pedir_resposta(c: Variant) -> void:
 	if convite: convite.queue_free(); convite = null
 	if c == null: return
-	convite = cartao(16); raiz.add_child(convite); prender(convite, Control.PRESET_CENTER_TOP, 0, 130); var v = vert(10); convite.add_child(v); v.add_child(rot("%s quer: %s" % [c.de, str(c.nome).to_lower()], 17, TINTA, true)); var h = hor(); h.alignment = BoxContainer.ALIGNMENT_END; v.add_child(h)
+	convite = cartao(16); raiz.add_child(convite); prender(convite, Control.PRESET_CENTER_TOP, 0, 130); var v = vert(10); convite.add_child(v); v.add_child(rot("%s quer: %s%s" % [c.de, str(c.nome).to_lower(), ", com " + c.para if c.has("para") else ""], 17, TINTA, true)); var h = hor(); h.alignment = BoxContainer.ALIGNMENT_END; v.add_child(h)
 	for q in [["Agora não", false], ["Aceitar", true]]: h.add_child(ficha(q[0], q[1], func(): quer.emit("enviar", {"t": "resposta", "sim": q[1]}); pedir_resposta(null), "", 15))
 
 # ---------- painel do personagem ----------
@@ -106,7 +106,7 @@ func abrir_mapa() -> void: var v = janela("Mapa da cidade", 960); var m = Mapa.n
 
 func abrir_ajuda() -> void:
 	var v = janela("Menu", 620); var g = GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 18); v.add_child(g)
-	for q in [["Clique", "em um objeto, pessoa, carro ou no chão para escolher o que fazer"], ["Botão direito", "gira a vista. A roda aproxima"], ["W A S D, Q E", "movem e giram a vista. No carro, W A S D dirigem"], ["Espaço, H, X", "no carro: frear, buzinar e sair"], ["F, M, Tab", "seguir seu personagem, mapa, ver a casa por fora"], ["R, C, Esc", "na reforma: gira o móvel, troca a cor, larga a ferramenta"], ["F11", "tela cheia"]]: g.add_child(rot(q[0], 15, TINTA, true)); g.add_child(corrido(q[1], 450, 15))
+	for q in [["Clique", "em um objeto, pessoa, carro ou no chão para escolher o que fazer"], ["Botão direito", "gira a vista. A roda aproxima"], ["W A S D, Q E", "movem e giram a vista. No carro, W A S D dirigem"], ["Espaço, H, X", "no carro: frear, buzinar e sair"], ["F, M, Tab", "seguir seu personagem, mapa, ver a casa por fora"], ["1 a 8", "trocam quem você controla na família"], ["Page Up, Page Down", "mostram o andar de cima e o de baixo"], ["R, C, Esc", "na reforma: gira o móvel, troca a cor, larga a ferramenta"], ["F11", "tela cheia"]]: g.add_child(rot(q[0], 15, TINTA, true)); g.add_child(corrido(q[1], 450, 15))
 	if cat.get("mods"): v.add_child(corrido("Mods desta cidade: " + ", ".join(cat.mods.map(func(m): return m.nome)) + ".", 620))
 	var f = flui(); v.add_child(f); f.add_child(ficha("Mudar aparência", false, func(): fechar_janela(); quer.emit("trocar_aparencia", null))); f.add_child(ficha("Fiquei preso", false, func(): fechar_janela(); quer.emit("enviar", {"t": "destravar"}))); f.add_child(ficha("Vontade própria: " + ("sim" if eu.get("autonomia") else "não"), false, func(): quer.emit("enviar", {"t": "autonomia", "v": not eu.autonomia}); fechar_janela()))
 	if eu.get("casa") != null: var l: Dictionary = lotes[int(eu.casa)]; f.add_child(ficha("Visitas: " + ("podem entrar" if l.aberta else "não"), false, func(): quer.emit("enviar", {"t": "casa_aberta", "v": not l.aberta}); fechar_janela()))

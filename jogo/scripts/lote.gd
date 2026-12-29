@@ -5,7 +5,7 @@ var dados := {}; var cobertos = {}; var forro_de = {}; var objetos = {}; var den
 static var cat := {}
 ## Cada andar fora do térreo é outro Lote, filho deste, com os dados já no chão dele. Na rede, o andar vem somado em z: z + FAIXA x andar.
 const FAIXA := 1000; const PE := 2.8
-var andar := 0; var andares := {}; var terreo: Lote; var furos := {}; var aberto := false; var visto := 99; var bruto := {}
+var andar := 0; var andares := {}; var escadas := {}; var terreo: Lote; var furos := {}; var aberto := false; var visto := 99; var bruto := {}
 static func andar_de(z: int) -> int: return floori(z / float(FAIXA))
 static func do_andar(d: Dictionary, a: int) -> Dictionary:
 	var r := d.duplicate(); r.paredes = []; r.pisos = []
@@ -391,6 +391,7 @@ func por_objeto(o: Array) -> void:
 	if int(o[8]) != andar: nivel(int(o[8])).por_objeto(o); return
 	tirar_objeto(int(o[0])); var n = Objetos.criar(o[1], int(o[6]), o[7]); var t = Objetos.lugar(o[1], o[2], o[3], int(o[4])); add_child(n); n.transform = t; var d = cobertos.has(Vector2i(int(o[2]), int(o[3])))
 	n.position.y = altura(t.origin.x, t.origin.z) + (_topo(int(o[2]), int(o[3])) if o[1] == "fogo" else 0.0); objetos[int(o[0])] = {"id": int(o[0]), "tipo": o[1], "x": int(o[2]), "z": int(o[3]), "rot": int(o[4]), "cor": int(o[6]), "est": o[7], "andar": int(o[8]), "no": n, "dentro": d}; n.visible = dentro_vis or not d
+	if cat.objetos[o[1]].get("escada", false): escadas[int(o[0])] = objetos[int(o[0])]
 
 ## Altura do móvel que ocupa o quadrado, para o fogo aparecer por cima dele.
 func _topo(x: int, z: int) -> float:
@@ -399,15 +400,14 @@ func _topo(x: int, z: int) -> float:
 	return r
 
 func tirar_objeto(id: int) -> void:
-	if objetos.has(id): objetos[id].no.queue_free(); objetos.erase(id); return
+	if objetos.has(id): objetos[id].no.queue_free(); objetos.erase(id); escadas.erase(id); return
 	for n in andares.values(): n.tirar_objeto(id)
 
 ## Altura do chão para quem está nesse andar, contando os degraus.
 func altura_em(x: float, z: float, a: int) -> float:
 	for b in [a, a - 1]:
 		var n: Lote = self if b == 0 else andares.get(b); if n == null: continue
-		for o in n.objetos.values():
-			if not cat.objetos[o.tipo].get("escada", false): continue
+		for o in n.escadas.values():
 			var t := Objetos.tamanho(o.tipo, o.rot); if x < o.x or z < o.z or x >= o.x + t.x or z >= o.z + t.y: continue
 			var p := Objetos.lugar(o.tipo, o.x, o.z, o.rot).affine_inverse() * Vector3(x, 0, z); return b * PE + 0.05 + clampf((2.0 - p.z) / 4.0, 0, 1) * PE
 	var q: Lote = self if a == 0 else andares.get(a); return a * PE + (0.05 if q == null or a else q.altura(x, z))

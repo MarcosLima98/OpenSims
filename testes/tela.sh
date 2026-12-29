@@ -2,7 +2,7 @@
 # Roda os roteiros do jogo numa tela à parte e confere cada passo: testes/tela.sh cliques 10
 # Usa uma cidade temporária. Precisa de gnome-shell e dbus-run-session. FOTO=pasta guarda as imagens.
 cd "$(dirname "$0")/.." || exit 1
-T=$(mktemp -d); export FOTO=${FOTO:-$T} OPENSIM_MUNDO=$T/m.json OPENSIM_PORTA=8461 ROTEIRO=${1:-cliques}
+T=$(mktemp -d); export FOTO=${FOTO:-$T} OPENSIM_MUNDO=$T/m.json OPENSIM_PORTA=${OPENSIM_PORTA:-8461} ROTEIRO=${1:-cliques}
 OPENSIM_FICHA=$(python3 - "$T/m.json" "${2:-10}" <<'P'
 import sys
 from servidor.mundo import Mundo

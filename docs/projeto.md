@@ -49,6 +49,10 @@ A posição dos bancos do carro e os pontos de colisão são calculados igual em
 
 Um segundo real é um minuto na cidade. O servidor simula 5 vezes por segundo e envia só quem mudou; o cliente preenche o movimento entre os avisos. Quem sai do jogo some da cidade com as necessidades congeladas, e o carro volta para casa.
 
+Quando a conexão de quem já está na cidade cai, ou fica 10 segundos em silêncio, `rede.gd` tenta de novo e `_voltou`, em `jogo.gd`, refaz o que pode ter mudado. Cada entrada recebe uma marca, `vez`. A volta automática manda a sua, e o servidor a recusa se o personagem já entrou por outro computador, para os dois não ficarem se derrubando. `python3 -m testes.queda` abre uma cidade cuja conexão cai quando se pede.
+
+O personagem passa para outro computador por um código curto, de `sistemas/mudanca.py`. O código fica só na memória, vale uma vez e leva a mesma ficha.
+
 `PROTOCOLO`, em `servir.py`, muda quando cliente e servidor deixam de se entender. `VERSAO`, em `mundo.py`, muda só se a organização geral do arquivo da cidade mudar.
 
 ## Como acrescentar um sistema
@@ -71,6 +75,15 @@ Um recurso novo não precisa mexer em `sala.py`, `vida.py`, `mundo.py`, `jogo.gd
 2. **`jogo/scripts/partes/contas.gd`**, que começa com `extends Parte` e define `sistema = "contas"`. Pode ter uma aba, itens nos menus, uma tecla e reagir a `entrou`, `recebeu` e `eu_mudou`.
 
 Se dois sistemas usarem o mesmo nome, pedido ou tarefa, o servidor avisa ao abrir.
+
+## A família
+
+Cada jogador tem um personagem com ficha e pode trazer outros para morar com ele, até 8 pessoas por casa. Esses parentes não têm ficha: guardam em `dono` o id do personagem do jogador e só ficam na cidade enquanto ele está conectado.
+
+- Um jogador controla uma pessoa por vez. `Sala.controle` diz quem, e `m.guiado` marca essa pessoa. As outras (`m.solto`) seguem a própria vontade.
+- Pedidos valem para a pessoa controlada. Avisos e convites das outras chegam ao jogador com o nome delas.
+- `Mundo.familia(m)` lista todos do mesmo jogador, e `m.mao` diz a quem alguém responde. Use os dois em vez de comparar ids.
+- Contato entre pessoas do mesmo jogador não pede licença. De outro jogador, pede, mesmo que a pessoa esteja vivendo sozinha.
 
 ## A cidade salva
 

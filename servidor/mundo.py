@@ -185,6 +185,7 @@ class Morador:
     def __init__(self, id, nome, ap, tracos, npc=False):
         self.id, self.nome, self.ap, self.tracos, self.npc = id, nome, ap, tracos, npc
         self.chave = None
+        self.dono = 0                         # na família de um jogador, o id dele; quem grava é o sistema familia
         self.casa = None
         self.bolso = 0.0
         self.x = self.z = 0.0
@@ -204,6 +205,7 @@ class Morador:
         self.ocioso = 0.0
         self.ouvindo = 0.0
         self.online = npc
+        self.guiado = True                    # o jogador controla esta pessoa agora; o resto da família vive sozinho
         self.carro = None                     # (id do carro, assento)
         self.trab = None                      # {"c", "n", "r", "p", "ritmo", "auto", "dia", "min", "aviso"}
         self.hist = {}                        # carreira -> nível já alcançado
@@ -211,8 +213,18 @@ class Morador:
     def quadrado(self):
         return int(self.x), int(self.z) + FAIXA * self.andar
 
+    @property
+    def mao(self):
+        """Quem responde por esta pessoa: o id do jogador, ou o dela mesma."""
+        return self.dono or self.id
+
+    @property
+    def solto(self):
+        """Da família de um jogador, mas sem ninguém no controle agora."""
+        return not self.npc and not self.guiado
+
     def publico(self):
-        return {"id": self.id, "nome": self.nome, "ap": self.ap, "npc": self.npc, "casa": self.casa}
+        return {"id": self.id, "nome": self.nome, "ap": self.ap, "npc": self.npc, "casa": self.casa, "dono": self.dono}
 
     def humor(self):
         v = list(self.nec.values())
@@ -434,7 +446,8 @@ class Mundo:
             ap[c] = v
         return ap
 
-    def criar_morador(self, dados):
+    def novo_morador(self, dados):
+        """Confere a criação e põe a pessoa na cidade, ainda sem casa nem ficha."""
         if not isinstance(dados, dict):
             raise Erro("Dados inválidos.")
         nome = limpar_texto(dados.get("nome"), 24)
@@ -448,6 +461,12 @@ class Mundo:
                 or len(set(tr)) != 2 or any(t not in CAT["tracos"] for t in tr):
             raise Erro("Escolha dois jeitos de ser.")
         m = Morador(self.novo_id(), nome, ap, tr)
+        self.moradores[m.id] = m
+        return m
+
+    def criar_morador(self, dados):
+        """Cria o personagem de um jogador. Devolve também a ficha, que é a chave para voltar a ele."""
+        m = self.novo_morador(dados)
         token = secrets.token_urlsafe(24)
         m.chave = resumo(token)
         m.bolso = 150.0
@@ -456,9 +475,8 @@ class Mundo:
             m.bolso = 0.0
             m.casa = vago.id
             vago.dinheiro = 600.0
-            vago.nome = f"Casa de {nome}"
+            vago.nome = f"Casa de {m.nome}"
             self.sujo_lotes.add(vago.id)
-        self.moradores[m.id] = m
         self.por_na_calcada(m)
         m.x += len(self.moradores) % 3 - 1
         return m, token
@@ -490,6 +508,10 @@ class Mundo:
         self.fora_obj.add(o.id)
         if not o.cat.get("passa"):
             self.refazer()
+
+    def familia(self, m):
+        """Todos que o mesmo jogador controla, a começar pelo personagem dele."""
+        return [x for x in self.moradores.values() if x.mao == m.mao]
 
     def por_token(self, token):
         if not isinstance(token, str) or not token:

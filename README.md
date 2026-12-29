@@ -56,6 +56,9 @@ Quem recebe escolhe **Jogar e receber amigos** e passa o endereço que aparece n
 - **Mods:** valem os da cidade visitada. Quem entra recebe só dados, conferidos campo a campo, e não precisa instalar nada.
 - **Pelo navegador:** quem não tem o jogo pode abrir `http://ENDEREÇO:8420`, com o visual da versão antiga. Nesse caso a página vem do computador de quem recebe, então entre só na cidade de quem você confia.
 
+- **Se a conexão cair:** o jogo tenta voltar sozinho por três minutos, sem sair da cidade.
+- **Em outro computador:** no Menu, escolha **Usar em outro computador** e digite o código no outro, em **Já moro nesta cidade**. O código vale uma vez, por 10 minutos. Os dois computadores ficam com o personagem, um de cada vez.
+
 Para deixar uma cidade sempre no ar, sem janela, basta o Python:
 
 ```bash
@@ -96,7 +99,7 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 - [ ] Fases da vida, de bebê a idoso, com envelhecimento ajustável
 - [ ] Famílias, parentesco, árvore genealógica, namoro, casamento e separação
 - [ ] Gravidez, adoção, genética e criação dos filhos
-- [ ] Controlar todos os moradores da casa
+- [x] Controlar todos os moradores da casa
 - [ ] Morte, luto, herança e memórias que passam entre gerações
 - [ ] Personalidade profunda: mais traços, gostos, medos, sonhos e objetivos de vida
 - [ ] Emoções com causa e consequência, que mudam gestos, falas e escolhas
