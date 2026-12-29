@@ -8,6 +8,8 @@ on:
     paths:
       - pipeline/pacote_windows.py
       - jogo/export_presets.cfg
+      - jogo/scripts/roteiro.gd
+      - opensim.py
       - .github/workflows/pacote-windows.yml
 permissions:
   contents: read

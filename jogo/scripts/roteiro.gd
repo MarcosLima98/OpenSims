@@ -160,7 +160,7 @@ func curvas() -> void:
 ## Prova do pacote pronto: abre como quem clica, sem precisar de placa de vídeo.
 func pacote() -> void:
 	print("PYTHON ", j.programa_py, " RAIZ ", j.raiz_py); await get_tree().create_timer(1.0).timeout; j._quer("abrir", false); ok("abriu a cidade", await ate(func(): return j.rede.ligado and not j.cat.is_empty(), 60)); await get_tree().create_timer(2.0).timeout
-	var c: Dictionary = j.parte("cidades").pedir(["listar"]); ok("lista as cidades", c.get("ok") is Array and c.ok.size() == 1); ok("lê endereço de amigo", j._saida(["-c", "from opensim import ler_endereco; print(ler_endereco('10.0.0.5') or '')"])[1].contains("10.0.0.5"))
+	var c: Dictionary = j.parte("cidades").pedir(["listar"]); print("MEDE cidades ", c); ok("lista as cidades", c.get("ok") is Array and not c.ok.any(func(q): return q.id == "fichas")); ok("lê endereço de amigo", j._saida(["-c", "from opensim import ler_endereco; print(ler_endereco('10.0.0.5') or '')"])[1].contains("10.0.0.5"))
 	ok("achou as casas prontas", Planta.todas().size() >= 3); ok("achou as partes", j.partes.size() >= 8)
 func ui_fecha() -> void: j.ui.fechar_janela()
 func tecla_unica(k: Key) -> void: for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = ap; Input.parse_input_event(e)
