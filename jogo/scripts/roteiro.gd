@@ -194,6 +194,11 @@ func apertar(t: String) -> bool:
 	for b in j.ui.raiz.find_children("*", "Button", true, false): if b.text.begins_with(t) and b.is_visible_in_tree() and not b.disabled: await clique(b.get_global_rect().get_center() * get_viewport().get_screen_transform().get_scale()); return true
 	return false
 
+## Abre a ficha de alguém novo na família e espera ela aparecer. O botão anda quando chega um retrato, então tenta de novo.
+func nova_ficha() -> void:
+	for k in 4:
+		await apertar("+"); if await ate(func(): return j.ui.tela_cria != null, 3): return
+
 ## Só com o mouse e o teclado: abre a cidade, escolhe ações, compra carro e fecha.
 func cliques() -> void:
 	await get_tree().create_timer(1.0).timeout; ok("botão jogar", await apertar("Jogar na minha")); ok("entrou", await ate(func(): return j.na_cidade, 60)); await get_tree().create_timer(1.0).timeout; var l: Dictionary = j.lotes[j.eu.casa]; ver(l.x + 7, l.z + 8, 13, 1.0); await get_tree().create_timer(1.5).timeout
@@ -261,7 +266,7 @@ func idades() -> void:
 ## Traz um bebê, cuida dele, comemora aniversários e muda a velocidade do tempo.
 func fases() -> void:
 	await entrar(); var primeira: int = j.voce; ok("começa jovem", j.gente[primeira].fase == "jovem")
-	await apertar("+"); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Bento"; await apertar("Bebê"); ok("prévia virou bebê", j.previa.fase == "bebe" and j.previa.escala < 0.7); await foto("f1", 20)
+	await nova_ficha(); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Bento"; await apertar("Bebê"); ok("prévia virou bebê", j.previa.fase == "bebe" and j.previa.escala < 0.7); await foto("f1", 20)
 	for t in ["Criativo", "Puxa-assunto"]: await apertar(t)
 	await apertar("Trazer para casa"); ok("bebê chegou", await ate(func(): return j.gente.values().any(func(g): return g.fase == "bebe"), 8)); await get_tree().create_timer(1.0).timeout; await foto("f2", 20)
 	var bebe: Dictionary = j.gente.values().filter(func(g): return g.fase == "bebe")[0]; var itens := []; for p in j.partes: p.na_pessoa(bebe, itens)
@@ -275,7 +280,7 @@ func fases() -> void:
 func lacos() -> void:
 	await entrar(); var primeira: int = j.voce; var p: Node = j.parte("lacos")
 	for q in [["Dona Cida", "Idoso", "Pai ou mãe"], ["Tina", "Criança", "Filho ou filha"], ["Davi", "Adulto", ""]]:
-		await apertar("+"); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = q[0]; await apertar(q[1]); if q[2]: await apertar(q[2])
+		await nova_ficha(); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = q[0]; await apertar(q[1]); if q[2]: await apertar(q[2])
 		if q[0] == "Tina": ok("criança não pode ser marido nem mãe", not "par" in p.possiveis("crianca") and not "pai" in p.possiveis("crianca")); await foto("l1", 20)
 		for t in ["Criativo", "Puxa-assunto"]: await apertar(t)
 		await apertar("Trazer para casa"); ok("chegou " + q[0], await ate(func(): return j.gente.values().any(func(g): return g.nome == q[0]), 8)); await get_tree().create_timer(0.6).timeout
@@ -341,7 +346,7 @@ func rostos() -> void:
 
 ## A barriga da gravidez, a adoção, o nome do bebê e o rosto que os filhos puxam. A gravidez inteira está em testes/test_filhos.py.
 func filhos() -> void:
-	await entrar(); var p: Node = j.parte("filhos"); await apertar("+"); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Davi"
+	await entrar(); var p: Node = j.parte("filhos"); await nova_ficha(); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Davi"
 	for t in ["Adulto", "Marido", "Criativo", "Puxa-assunto"]: await apertar(t)
 	await apertar("Trazer para casa"); ok("chegou o par", await ate(func(): return j.eu.sis.lacos.par != null, 8)); await get_tree().create_timer(0.6).timeout
 	var eu_: Morador = meu(); var v0: float = eu_.malhas.cima_2.mesh.get_aabb().size.z

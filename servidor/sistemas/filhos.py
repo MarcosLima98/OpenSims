@@ -170,7 +170,7 @@ class Filhos(Sistema):
             self.contar({"barriga": {m.id: self.sinal(m.id)}})
         if meio and b["dias"] >= DURA / 2:
             self.v.avisar(m, "O bebê chutou! Metade do caminho.")
-        if b["dias"] >= DURA and not m.carro:
+        if b["dias"] >= DURA and not (m.carro or m.rota or m.pose == "nadar"):
             self._nascer(m, b)
 
     def _nascer(self, m, b):
@@ -184,7 +184,7 @@ class Filhos(Sistema):
         for _ in range(2 if dois else 1):
             ap, jeito, veio = herdar(m, outro, self.v.sorte)
             n = w.sistemas["familia"].chega(dono, {"nome": self._nome(ap["base"]), "ap": ap, "tracos": jeito, "fase": "bebe"})
-            n.x, n.z, n.y = m.x, m.z, m.y
+            n.x, n.z, n.y, n.andar = m.x, m.z, m.y, m.andar
             w.sistemas["lacos"].pais[n.id] = [m.id, outro.id]
             for p in (m, outro):
                 w.mudar_relacao(p.id, n.id, 80 - w.relacao(p.id, n.id))

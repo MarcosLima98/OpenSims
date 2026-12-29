@@ -111,6 +111,17 @@ class TestFilhos(unittest.TestCase):
                     self.engravidar(a, b)
         self.assertEqual(self.f.barriga, {})
 
+    def test_onde_nasce(self):
+        _, ana, davi = self.casal()
+        ana.andar, ana.y = 1, 3.0
+        self.engravidar(ana, davi)
+        for k, v, depois in (("pose", "nadar", "parado"), ("carro", (1, 0), None), ("rota", [(1, 1)], [])):
+            setattr(ana, k, v)
+            self.assertEqual(self.esperar(ana), [], k)   # espera um momento melhor
+            setattr(ana, k, depois)
+        n = self.esperar(ana, 0.1)[0]
+        self.assertEqual((n.quadrado(), n.y), (ana.quadrado(), 3.0))
+
     def test_casa_cheia(self):
         ws, ana, davi = self.casal()
         for i in range(MAX_CASA - 3):
