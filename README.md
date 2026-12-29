@@ -93,7 +93,7 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 - [ ] Fases da vida, de bebê a idoso, com envelhecimento ajustável
 - [ ] Famílias, parentesco, árvore genealógica, namoro, casamento e separação
 - [ ] Gravidez, adoção, genética e criação dos filhos
-- [ ] Controlar todos os moradores da casa
+- [x] Controlar todos os moradores da casa
 - [ ] Morte, luto, herança e memórias que passam entre gerações
 - [ ] Personalidade profunda: mais traços, gostos, medos, sonhos e objetivos de vida
 - [ ] Emoções com causa e consequência, que mudam gestos, falas e escolhas

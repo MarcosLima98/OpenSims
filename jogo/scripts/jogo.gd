@@ -176,6 +176,7 @@ func _chegou(t: String, a: Array) -> void:
 			for c in a[2]: _pos_carro(c)
 			for p in a[1]: if gente.has(p[0]): gente[p[0]].no.posicao(p)
 		"eu": _eu(a[0])
+		"controle": _controlar(a[0], a[1])
 		"mor": var novo = not gente.has(a[0].id); _morador(a[0]); if novo and a[0].id != voce: ui.fala("", a[0].nome + " chegou.")
 		"ap": if gente.has(a[0]): gente[a[0]].no.vestir(a[1])
 		"saiu": if gente.has(a[0]): ui.fala("", gente[a[0]].nome + " foi embora."); gente[a[0]].no.queue_free(); gente.erase(a[0])
@@ -211,6 +212,10 @@ func _entrou(d: Dictionary) -> void:
 	if aberta_para_amigos: var r: String = _saida(["-c", "from opensim import enderecos; print(', '.join(f'{ip} ({n})' for ip, n in enderecos()) or 'este computador está sem rede')"])[1]; ui.fala("", "Endereço para seus amigos: " + r); ui.aviso("Endereço para seus amigos: " + r)
 	if not gente[voce].ap.has("base") and not OS.has_environment("ROTEIRO"): _trocar_aparencia()
 
+func _controlar(id: int, d: Dictionary) -> void:
+	for g in gente.values(): g.rotulo.outline_modulate = Color("b9553a") if g.id == id else Color("22443c")
+	voce = id; ui.voce = id; ui.nome.text = gente[id].nome; ui.fechar(); dirigindo = false; enviou = false; direcao.v = 0; direcao.dir = 0; seguir = true; cam_livre = 0; _eu(d)
+
 ## A conexão voltou: refaz o que pode ter mudado e deixa a câmera e as telas como estavam.
 func _voltou(d: Dictionary) -> void:
 	if d.objetos.any(func(o): return not cat.objetos.has(o[1])) or d.carros.any(func(c): return not cat.carros.has(c.modelo)): _voltar("A cidade mudou enquanto você estava fora. Entre de novo."); return
@@ -233,7 +238,7 @@ func _trocar_aparencia() -> void: var ap: Dictionary = gente[voce].no.ap.duplica
 func _lote(d: Dictionary) -> void: lotes[int(d.id)] = d; cidade.lote(d)
 func _morador(d: Dictionary) -> void:
 	if gente.has(d.id): gente[d.id].casa = d.casa; return
-	var n = Morador.new(); n.id = d.id; n.nome = d.nome; n.npc = d.npc; add_child(n); n.vestir(d.ap); gente[d.id] = {"id": d.id, "nome": d.nome, "npc": d.npc, "casa": d.casa, "ap": d.ap, "no": n}; _etiqueta(gente[d.id])
+	var n = Morador.new(); n.id = d.id; n.nome = d.nome; n.npc = d.npc; add_child(n); n.vestir(d.ap); gente[d.id] = {"id": d.id, "nome": d.nome, "npc": d.npc, "casa": d.casa, "dono": int(d.get("dono", 0)), "ap": d.ap, "no": n}; _etiqueta(gente[d.id])
 func _etiqueta(g: Dictionary) -> void:
 	var l = Label3D.new(); l.text = g.nome; l.font = ui.forte; l.font_size = 40; l.outline_size = 12; l.outline_modulate = Color("b9553a") if g.id == voce else Color("22443c"); l.pixel_size = 0.0024; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.position.y = 2.05; l.render_priority = 5; l.outline_render_priority = 4; g.no.add_child(l); g["rotulo"] = l
 	var f = l.duplicate() as Label3D; f.text = ""; f.modulate = Color("22443c"); f.outline_modulate = Color("fbf5e8"); f.outline_size = 22; f.width = 700; f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; f.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; f.position.y = 2.2; g.no.add_child(f); g["fala"] = f; g["fala_t"] = 0.0

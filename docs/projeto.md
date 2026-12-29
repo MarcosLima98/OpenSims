@@ -74,6 +74,15 @@ Um recurso novo não precisa mexer em `sala.py`, `vida.py`, `mundo.py`, `jogo.gd
 
 Se dois sistemas usarem o mesmo nome, pedido ou tarefa, o servidor avisa ao abrir.
 
+## A família
+
+Cada jogador tem um personagem com ficha e pode trazer outros para morar com ele, até 8 pessoas por casa. Esses parentes não têm ficha: guardam em `dono` o id do personagem do jogador e só ficam na cidade enquanto ele está conectado.
+
+- Um jogador controla uma pessoa por vez. `Sala.controle` diz quem, e `m.guiado` marca essa pessoa. As outras (`m.solto`) seguem a própria vontade.
+- Pedidos valem para a pessoa controlada. Avisos e convites das outras chegam ao jogador com o nome delas.
+- `Mundo.familia(m)` lista todos do mesmo jogador, e `m.mao` diz a quem alguém responde. Use os dois em vez de comparar ids.
+- Contato entre pessoas do mesmo jogador não pede licença. De outro jogador, pede, mesmo que a pessoa esteja vivendo sozinha.
+
 ## A cidade salva
 
 Cada sistema grava a sua parte, com a sua `versao`. Mudou o formato? Aumente a `versao` e faça `abrir` aceitar também a antiga. Lotes, objetos, moradores e carros têm versões próprias em `FORMATOS`, com a conversão em `CONVERSORES`.
