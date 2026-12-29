@@ -8,7 +8,7 @@ var partes: Array[Parte] = []
 const PORTA := 8420; const PORTA_VISITA := 8421
 
 func _ready() -> void:
-	raiz_py = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); _preparar_python(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
+	raiz_py = OS.get_executable_path().get_base_dir().path_join("recursos") if no_pacote else ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); _preparar_python(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
 	add_child(cam); cam.fov = 38; cam.near = 0.12; cam.far = 700; _luz(); _sons(); add_child(rede); partes = Parte.todas(); for p in partes: p.jogo = self; p.ui = ui; add_child(p)
 	ui.partes = partes; add_child(ui); obra.jogo = self; obra.ui = ui; add_child(obra); _aro(); _qualidade()
 	rede.chegou.connect(_chegou); rede.catalogo.connect(_catalogo); rede.caiu.connect(_caiu); ui.quer.connect(_quer); ui.escolheu.connect(func(a): if a.has("faz"): a.faz.call(); som("clique"))
@@ -52,10 +52,12 @@ func _misturar(dt: float) -> void:
 	vai.call("motor", 0.3 + v * 0.03 if c else 0.0); tocadores.motor.pitch_scale = 0.75 + v * 0.13
 
 # ---------- servidor ----------
-var no_windows := OS.get_name() == "Windows"; var programa_py := "/usr/bin/env"; var inicio_py := PackedStringArray(); var aviso_parar := ""
+var no_windows := OS.get_name() == "Windows"; var no_pacote := OS.has_feature("template"); var programa_py := "/usr/bin/env"; var inicio_py := PackedStringArray(); var aviso_parar := ""
 
+## No pacote de Linux, o Python vem junto, em recursos/python, e a pasta do jogo pode ser só de leitura.
 ## No Linux, o env entra na pasta do projeto e chama o python3. No Windows não há env: o Python é procurado, e a pasta vai por PYTHONPATH.
 func _preparar_python() -> void:
+	if no_pacote and not no_windows: programa_py = "/usr/bin/env"; inicio_py = PackedStringArray(["-C", raiz_py, raiz_py.path_join("python/bin/python3"), "-E", "-B"]); return
 	if not no_windows: inicio_py = PackedStringArray(["-C", raiz_py, "python3"]); return
 	programa_py = _achar_python(); OS.set_environment("PYTHONPATH", raiz_py); OS.set_environment("PYTHONUTF8", "1")
 
@@ -70,7 +72,9 @@ func _achar_python() -> String:
 
 func _python(args: PackedStringArray) -> int: return OS.create_process(programa_py, inicio_py + args)
 func _saida(args: PackedStringArray) -> Array: var o = []; var c = OS.execute(programa_py, inicio_py + args, o, true); return [c, str(o[0]).strip_edges() if o else ""]
-func _mundo() -> String: return OS.get_environment("OPENSIM_MUNDO") if OS.has_environment("OPENSIM_MUNDO") else raiz_py.path_join("dados/mundo.json")
+func _mundo() -> String: return OS.get_environment("OPENSIM_MUNDO") if OS.has_environment("OPENSIM_MUNDO") else OS.get_data_dir().path_join("opensim/mundo.json") if no_pacote else raiz_py.path_join("dados/mundo.json")
+## A cidade do pacote é outra, então a ficha também: usar a mesma apagaria a do personagem de quem joga pela pasta do projeto.
+func _lugar_ficha() -> String: return "pacote" if no_pacote and lugar == "local" else lugar
 func _porta() -> int: return int(OS.get_environment("OPENSIM_PORTA")) if OS.has_environment("OPENSIM_PORTA") else PORTA
 
 func _porta_em_uso(p: int) -> bool: var t = TCPServer.new(); var e = t.listen(p, "127.0.0.1"); t.stop(); return e != OK
@@ -140,7 +144,7 @@ func _cena_inicial() -> void:
 func _chegou(t: String, a: Array) -> void:
 	match t:
 		"aberto":
-			var f: String = OS.get_environment("OPENSIM_FICHA") if OS.has_environment("OPENSIM_FICHA") else _saida(["-m", "servidor.fichas", lugar])[1]
+			var f: String = OS.get_environment("OPENSIM_FICHA") if OS.has_environment("OPENSIM_FICHA") else _saida(["-m", "servidor.fichas", _lugar_ficha()])[1]
 			if f and f != "nova": rede.enviar({"t": "entrar", "token": f})
 			else: _criar()
 		"sem_ficha": _criar()
@@ -174,7 +178,7 @@ func _criar() -> void:
 	cenario.get_children().filter(func(n): return n is Morador).map(func(n): n.visible = false); previa = Morador.new(); cenario.add_child(previa); previa.position = Vector3(1.0, 0.13, 2.9); previa.rotation.y = 0.3; previa.vestir(ap); foco = Vector3(-0.15, 1.0, 1.9); dist = 5.2; giro = 0.1; incl = 0.05; ui.criacao(ap)
 
 func _entrou(d: Dictionary) -> void:
-	if d.get("token"): if not OS.has_environment("OPENSIM_FICHA"): _saida(["-m", "servidor.fichas", lugar, d.token])
+	if d.get("token"): if not OS.has_environment("OPENSIM_FICHA"): _saida(["-m", "servidor.fichas", _lugar_ficha(), d.token])
 	if cenario: cenario.queue_free(); cenario = null; previa = null
 	voce = d.voce; ui.voce = voce; minuto = d.minuto; var t0 := Time.get_ticks_msec(); for l in d.lotes: _lote(l)
 	print("MEDE lotes ms ", Time.get_ticks_msec() - t0); t0 = Time.get_ticks_msec()

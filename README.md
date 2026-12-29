@@ -163,6 +163,14 @@ Testes das regras, só com Python:
 python3 -m unittest testes.test_jogo testes.test_cidade_viva testes.test_mods testes.test_programa
 ```
 
+Para montar o pacote de Linux, com o jogo, o servidor e o Python em uma pasta só:
+
+```bash
+python3 pipeline/pacote_linux.py
+```
+
+Na primeira vez, ele baixa uns 62 MB. O resultado é `pacotes/OpenSim-linux-x86_64.tar.xz`: quem recebe extrai e abre o `OpenSim`, sem instalar nada. A cidade do pacote fica em `~/.local/share/opensim/mundo.json`, separada da que está em `dados`.
+
 O passo a passo está em [CONTRIBUTING.md](CONTRIBUTING.md), e as decisões técnicas, em [docs/projeto.md](docs/projeto.md).
 
 ## Licença e créditos
