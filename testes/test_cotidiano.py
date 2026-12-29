@@ -1,8 +1,9 @@
+import math
 import random
 import unittest
 
 from servidor.mundo import Erro, Mundo
-from servidor.sistemas.cotidiano import AFAZERES, SONO
+from servidor.sistemas.cotidiano import AFAZERES, PLANTAS, SONO
 from servidor.vida import Vida
 from testes.test_jogo import ficha
 
@@ -39,6 +40,23 @@ class Cotidiano(unittest.TestCase):
                     self.assertEqual((m.pose, m.icone), (AFAZERES[t.tipo]["pose"], AFAZERES[t.tipo]["icone"]))
         self.rodar(90, ver)
         self.assertGreaterEqual(len(feitos), 2)
+
+    def test_rega_uma_planta_de_verdade(self):
+        for m in self.vizinhos:
+            self.hora(7)
+            for t in list(m.fila):
+                self.v.cancelar(m, t.id)
+            self.v.pedir(m, "regar_frente", sozinho=True)
+            t = m.fila[0]
+            t.destino = self.c._lugar(m, "planta")
+            for _ in range(900):
+                self.v.passo(0.2)
+                if t.fase == "vivendo" or t not in m.fila:
+                    break
+            self.assertEqual(t.fase, "vivendo", m.nome)
+            x, z = m.x + math.sin(m.rot), m.z + math.cos(m.rot)
+            self.assertTrue(any(o.tipo in PLANTAS and o.lote == m.casa and math.hypot(o.x + 0.5 - x, o.z + 0.5 - z) < 0.3
+                                for o in self.w.objetos.values()), m.nome)
 
     def test_roda_junta_gente_em_lugares_diferentes(self):
         self.hora(19)

@@ -8,12 +8,12 @@ import math
 from . import Sistema
 from ..mundo import LOTE_L, LOTE_P, Erro
 
-# horas são [de, até); "onde": calcada, jardim, porta ou passeio; dur em minutos da cidade
+# horas são [de, até); "onde": calcada, jardim, planta, porta ou passeio; dur em minutos da cidade
 AFAZERES = {
     "varrer": {"nome": "Varrer a calçada", "icone": "🧹", "pose": "usar", "dur": 22, "horas": [(6, 10), (16, 18)],
                "onde": "calcada", "gosta": ("caprichoso", "trabalhador"), "nec": {"lazer": 4}},
     "regar_frente": {"nome": "Regar as plantas", "icone": "💧", "pose": "usar", "dur": 18, "horas": [(6, 9), (16, 19)],
-                     "onde": "jardim", "gosta": ("maoverde",), "nec": {"lazer": 10}},
+                     "onde": "planta", "gosta": ("maoverde",), "nec": {"lazer": 10}},
     "cafe_na_porta": {"nome": "Tomar um café na porta", "icone": "☕", "pose": "usar", "dur": 14, "horas": [(6, 11), (15, 17)],
                       "onde": "porta", "gosta": ("guloso", "sossegado"), "nec": {"lazer": 6, "energia": 5, "fome": 25}},
     "ler_fora": {"nome": "Ler ao ar livre", "icone": "📖", "pose": "ler", "dur": 24, "horas": [(9, 17)],
@@ -25,6 +25,7 @@ RODA = {"nome": "Ficar na roda de conversa", "icone": "💬"}
 HORAS_RODA = [(11, 13), (17, 23)]
 LUGARES = ((0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1), (0, 1))       # em volta do meio da roda
 DURA_RODA = 75.0
+PLANTAS = ("arbusto", "canteiro")
 SONO = [(0, 6), (22.5, 24)]     # hora de dormir; o notívago dorme mais tarde
 SONO_TARDE = [(1.5, 7.5)]
 POUCO = 38.0                   # abaixo disso, a necessidade vem antes
@@ -116,6 +117,13 @@ class Cotidiano(Sistema):
             l = w.lotes.get(m.casa)
         if not l:
             return None
+        if onde == "planta":       # ao lado de uma planta de casa, sem parede no meio
+            ps = [o for o in w.objetos.values() if o.lote == l.id and o.tipo in PLANTAS]
+            ocupados = {x.quadrado() for x in w.moradores.values() if x is not m}
+            qs = [q for o in ps for q in ((o.x + 1, o.z), (o.x - 1, o.z), (o.x, o.z + 1), (o.x, o.z - 1))
+                  if l.x <= q[0] < l.x + LOTE_L and l.z <= q[1] < l.z + LOTE_P and w.livre(*q) and q not in ocupados
+                  and self.v._visivel(q, (o.x, o.z))]
+            return sorte.choice(qs) if qs else None
         fundo = {"calcada": (LOTE_P + 1,), "jardim": (LOTE_P - 1, LOTE_P - 2, LOTE_P - 3), "porta": (LOTE_P - 1, LOTE_P)}[onde]
         ocupados = {x.quadrado() for x in w.moradores.values() if x is not m}
         qs = [(l.x + i, l.z + (f if l.norte else LOTE_P - 1 - f)) for f in fundo for i in range(1, LOTE_L - 1)]
@@ -192,6 +200,11 @@ class Cotidiano(Sistema):
             l = self.w.lotes.get(m.casa)
             if t.tipo in ("cafe_na_porta", "passear", "ler_fora") and l:       # de frente para a rua
                 m.rot = 0.0 if l.norte else math.pi
+            if t.tipo == "regar_frente":       # de frente para a planta
+                o = min((o for o in self.w.objetos.values() if o.lote == m.casa and o.tipo in PLANTAS),
+                        key=lambda o: math.hypot(o.x + 0.5 - m.x, o.z + 0.5 - m.z), default=None)
+                if o:
+                    m.rot = math.atan2(o.x + 0.5 - m.x, o.z + 0.5 - m.z)
             self.feito[m.id, t.tipo] = int(self.w.minuto // 1440)
         m.pose, m.icone = c["pose"], c["icone"] if t.tipo != "passear" else ""
         q = min(minutos, t.resta)
