@@ -4,11 +4,13 @@ var ui := Interface.new(); var rede = Rede.new(); var cidade: Cidade; var obra =
 var cat := {}; var eu = {}; var gente = {}; var carros = {}; var lotes = {}; var voce = 0; var minuto = 600.0; var lugar = "local"; var previa: Morador; var na_cidade = false; var saindo = false; var proc = 0; var saida_visita: Dictionary = {}
 var foco := Vector3(51, 1, 24); var giro = 0.5; var incl = 0.62; var dist = 18.0; var seguir = true; var por_fora = false; var cam_livre = 0.0; var arrasto = Vector2.ZERO; var girando = false; var clicou = Vector2.INF
 var dirigindo := false; var mandado = 0.0; var enviou = false; var qualidade = 1; var som_ligado = true; var tocadores = {}; var pisada = 0.0; var aro = MeshInstance3D.new(); var raiz_py = ""; var ajuste = ConfigFile.new(); var reapresentar = false
+var partes: Array[Parte] = []
 const PORTA := 8420; const PORTA_VISITA := 8421
 
 func _ready() -> void:
 	raiz_py = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); _preparar_python(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
-	add_child(cam); cam.fov = 38; cam.near = 0.12; cam.far = 700; _luz(); _sons(); add_child(rede); add_child(ui); obra.jogo = self; obra.ui = ui; add_child(obra); _aro(); _qualidade()
+	add_child(cam); cam.fov = 38; cam.near = 0.12; cam.far = 700; _luz(); _sons(); add_child(rede); partes = Parte.todas(); for p in partes: p.jogo = self; p.ui = ui; add_child(p)
+	ui.partes = partes; add_child(ui); obra.jogo = self; obra.ui = ui; add_child(obra); _aro(); _qualidade()
 	rede.chegou.connect(_chegou); rede.catalogo.connect(_catalogo); rede.caiu.connect(_caiu); ui.quer.connect(_quer); ui.escolheu.connect(func(a): if a.has("faz"): a.faz.call(); som("clique"))
 	get_tree().auto_accept_quit = false; _cena_inicial(); ui.inicio()
 	if OS.has_environment("ROTEIRO"): add_child((load("res://scripts/roteiro.gd") as GDScript).new())
@@ -105,6 +107,8 @@ func _parar_servidor() -> void:
 		DirAccess.remove_absolute(aviso_parar); aviso_parar = ""
 	proc = 0
 
+func parte(n: String) -> Parte: return get_node(n)
+
 func _catalogo(c: Dictionary) -> void:
 	if int(c.get("protocolo", 0)) != 2: _voltar("Essa cidade usa outra versão do jogo."); return
 	cat = c; ui.cat = c; if cidade: cidade.queue_free()
@@ -113,6 +117,7 @@ func _catalogo(c: Dictionary) -> void:
 func _caiu(motivo: String) -> void: if not saindo: _voltar(motivo)
 
 func _voltar(erro := "") -> void:
+	if na_cidade: for p in partes: p.saiu()
 	saindo = true; rede.fechar(); _parar_servidor(); esperando_visita = false; obra.fechar(); na_cidade = false; for g in gente.values(): g.no.queue_free()
 	for c in carros.values(): c.no.queue_free()
 	gente.clear(); carros.clear(); lotes.clear(); eu = {}; voce = 0; dirigindo = false; ui.volante.visible = false; ui.eu = {}; aro.visible = false; if cidade: cidade.queue_free(); cidade = null
@@ -161,6 +166,7 @@ func _chegou(t: String, a: Array) -> void:
 		"chat": ui.fala(a[1], a[2]); _balao_fala(a[0], a[2])
 		"balao": if a[0] == voce: som("festa")
 		"convite": ui.pedir_resposta(a[0]); if a[0] != null: som("aviso")
+		"sis": for p in partes: if p.sistema == a[0]: p.recebeu(a[1])
 		"buzina": if carros.has(a[0]) and Vector2(carros[a[0]].x - foco.x, carros[a[0]].z - foco.z).length() < 50: som("buzina")
 
 func _criar() -> void:
@@ -178,7 +184,8 @@ func _entrou(d: Dictionary) -> void:
 	for m in d.moradores: _morador(m)
 	print("MEDE carros e gente ms ", Time.get_ticks_msec() - t0)
 	for p in d.pos: gente[p[0]].no.posicao(p)
-	ui.gente = gente; ui.carros = carros; ui.lotes = lotes; ui.entrar(); ui.nome.text = gente[voce].nome; na_cidade = true; aro.visible = true; var e: Vector3 = gente[voce].no.para; var casa: Dictionary = lotes.get(int(d.eu.casa), {}) if d.eu.casa != null else {}; foco = e + Vector3(0, 0.9, 0); giro = PI - 0.45 if casa and not casa.norte else 0.45; incl = 0.6; dist = 16; seguir = true; _eu(d.eu); ui.fala("", "Boas-vindas à cidade!" if d.eu.casa != null else "As casas estão ocupadas. Faça amizade e alguém pode convidar você para morar junto.")
+	ui.gente = gente; ui.carros = carros; ui.lotes = lotes; ui.entrar(); ui.nome.text = gente[voce].nome; na_cidade = true; aro.visible = true; var e: Vector3 = gente[voce].no.para; var casa: Dictionary = lotes.get(int(d.eu.casa), {}) if d.eu.casa != null else {}; foco = e + Vector3(0, 0.9, 0); giro = PI - 0.45 if casa and not casa.norte else 0.45; incl = 0.6; dist = 16; seguir = true; for p in partes: p.entrou(d.sis.get(p.sistema))
+	_eu(d.eu); ui.fala("", "Boas-vindas à cidade!" if d.eu.casa != null else "As casas estão ocupadas. Faça amizade e alguém pode convidar você para morar junto.")
 	if aberta_para_amigos: var r: String = _saida(["-c", "from opensim import enderecos; print(', '.join(f'{ip} ({n})' for ip, n in enderecos()) or 'este computador está sem rede')"])[1]; ui.fala("", "Endereço para seus amigos: " + r); ui.aviso("Endereço para seus amigos: " + r)
 	if not gente[voce].ap.has("base") and not OS.has_environment("ROTEIRO"): _trocar_aparencia()
 
@@ -216,6 +223,7 @@ func motorista() -> bool: return eu and eu.carro and eu.carro[1] == 0
 
 func _eu(d: Dictionary) -> void:
 	var antes: Variant = eu.get("carro"); eu = d; ui.atualizar_eu(d); if gente.has(voce): gente[voce].no.humor = d.humor
+	for p in partes: p.eu_mudou()
 	if (antes == null) != (d.carro == null):
 		dirigindo = false; ui.volante.visible = d.carro != null; ui.fila.offset_top = -120 if d.carro else -24; ui.fila.offset_bottom = ui.fila.offset_top; aro.visible = d.carro == null
 		if d.carro: obra.fechar(); seguir = true; dist = minf(dist, 11); incl = 0.33; cam_livre = 0; direcao.v = 0; direcao.dir = 0
@@ -330,6 +338,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				else: clicar(ev.position)
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
 		if obra.ativa and ev.keycode in [KEY_R, KEY_C, KEY_ESCAPE]: obra.tecla(ev.keycode); return
+		for p in partes: if p.tecla(ev): return
 		match ev.keycode:
 			KEY_TAB: _quer("fora", null)
 			KEY_ESCAPE:
@@ -362,17 +371,11 @@ func _menu_objeto(px: Vector2, o: Dictionary) -> void:
 	for k in cat.objetos[o.tipo].acoes:
 		var c: Dictionary = cat.acoes[k]; if c.has("estado") and c.estado[0] != o.est: continue
 		l.append({"nome": c.nome, "nota": "rende pitangas" if c.has("paga") else "custa %d" % c.custo if c.has("custo") else "", "nao": _falta(c), "faz": func(): rede.enviar({"t": "acao", "tipo": "obj", "acao": k, "alvo": o.id})})
+	for p in partes: p.no_objeto(o, l)
 	var est: String = {"plantado": ", crescendo", "regado": ", crescendo rápido", "maduro": ", pronto para colher"}.get(o.est, ""); ui.abrir(px, cat.objetos[o.tipo].nome + est, l)
 func _menu_pessoa(px: Vector2, g: Dictionary) -> void:
-	if g.id == voce: return ui.abrir(px, g.nome, [{"nome": "Seguir com a câmera", "faz": func(): seguir = true}, {"nome": "Mudar aparência", "faz": func(): _trocar_aparencia()}])
-	var r: float = eu.rel.get(str(g.id), 0); var l = []
-	for k in cat.sociais:
-		var c: Dictionary = cat.sociais[k]; if (c.get("so_jogador", false) and (g.npc or g.casa == eu.casa or eu.casa == null)) or r > c.get("max", 100): continue
-		l.append({"nome": c.nome, "nao": "amizade %d" % c.min if r < c.min else _falta(c), "faz": func(): rede.enviar({"t": "acao", "tipo": "social", "acao": k, "alvo": g.id})})
+	var l = []; for p in partes: p.na_pessoa(g, l)
 	ui.abrir(px, g.nome, l)
 func _menu_carro(px: Vector2, c: Dictionary) -> void:
-	var meu: bool = c.lote == eu.casa; var tem = gente.values().any(func(g): return g.no.carro == c.id and g.no.assento == 0); var l = []; var entra = func(): rede.enviar({"t": "entrar_carro", "id": c.id})
-	if meu and not tem: l.append({"nome": "Dirigir", "faz": entra})
-	elif tem: l.append({"nome": "Pegar carona", "faz": entra})
-	if meu: l.append({"nome": "Pintar", "nota": "custa 60", "nao": "faltam pitangas" if eu.dinheiro < 60 else "", "faz": func(): ui.janela_pintar(c)}); l.append({"nome": "Encher o tanque", "nota": "%d%%" % eu.tanques.get(str(c.id), 100), "faz": func(): rede.enviar({"t": "carro", "op": "abastecer", "id": c.id})})
-	ui.abrir(px, cat.carros[c.modelo].nome + ("" if meu else ", " + lotes[c.lote].nome), l if l else [{"nome": "Carro parado", "nao": "não é seu", "faz": func(): pass}])
+	var l = []; for p in partes: p.no_carro(c, l)
+	ui.abrir(px, cat.carros[c.modelo].nome + ("" if c.lote == eu.casa else ", " + lotes[c.lote].nome), l if l else [{"nome": "Carro parado", "nao": "não é seu", "faz": func(): pass}])

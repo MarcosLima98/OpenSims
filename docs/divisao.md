@@ -22,8 +22,11 @@ O [roadmap](../README.md#roadmap) inteiro, dividido entre duas pessoas, cada uma
 4. **Pedidos e regras em arquivos próprios.** Um sistema novo se registra sozinho, sem aumentar `sala.py`, `vida.py` e `mundo.py`.
 5. **Painéis e menus em arquivos próprios.** `jogo.gd` e `interface.gd` são divididos, com uma tela por arquivo.
 6. **Catálogo dividido** em um arquivo por assunto: móveis, ações, carros, carreiras.
-7. **Andar previsto em tudo.** Posição, objeto e caminho passam a dizer em que andar estão, mesmo que por enquanto só exista o térreo.
-8. **Textos fora do código**, prontos para traduzir.
+7. **Andar previsto.** Pessoas e objetos passam a dizer em que andar estão, na cidade salva e nas mensagens, mesmo que por enquanto só exista o térreo. Os caminhos entre andares ficam com a etapa de vários andares da Casa.
+
+Os textos continuam em português no código: o Godot usa a própria frase como chave da tradução, que fica no Bloco 4.
+
+Como usar os encaixes está em [projeto.md](projeto.md#como-acrescentar-um-sistema).
 
 O jogo não muda para quem joga, e as cidades já salvas continuam abrindo. O bloco termina quando os testes passam nos dois sistemas e vocês jogam juntos, cada um no seu computador.
 
@@ -98,7 +101,7 @@ Uma etapa está pronta quando funciona no jogo aberto, funciona com dois jogador
 
 | Arquivo | Combinado |
 |---|---|
-| `jogo/scripts/jogo.gd`, `interface.gd` e `servidor/mundo.py` | Recurso novo vai em arquivo novo; aqui entra só a chamada. Não reformate. |
+| `jogo/scripts/jogo.gd`, `interface.gd` e `servidor/mundo.py` | Recurso novo vai em `servidor/sistemas` e `jogo/scripts/partes`. Não reformate. |
 | O andar das pessoas em `vida.py` | A Casa muda ao fazer andares e escadas. A Gente evita `_andar` e `_tracar` até essa etapa entrar no `main`. |
 | Formato da parte salva por cada sistema | Só a frente dona muda, sempre com conversão das cidades antigas e teste. |
 | `PROTOCOLO`, em `servir.py` | Avise antes: quem não atualizar não entra na cidade do outro. |

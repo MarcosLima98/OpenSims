@@ -51,7 +51,7 @@ func deitada() -> void:
 
 func painel_e_trabalho() -> void:
 	await entrar(); j.rede.enviar({"t": "emprego", "op": "entrar", "carreira": "voz"}); j.rede.enviar({"t": "carro", "op": "comprar", "modelo": "andorinha", "cor": 0}); await get_tree().create_timer(1.5).timeout
-	j.ui._aba("Trabalho"); await foto("u1", 6); j.ui._aba("Carros"); await foto("u2", 4); j.ui.loja(); await foto("u3", 8); j.ui.abrir_mapa(); await foto("u4", 6); j.ui.fechar_janela(); j.ui._aba("Carros")
+	j.ui._aba("Trabalho"); await foto("u1", 6); j.ui._aba("Carros"); await foto("u2", 4); j.parte("aba_carros").loja(); await foto("u3", 8); j.ui.abrir_mapa(); await foto("u4", 6); j.ui.fechar_janela(); j.ui._aba("Carros")
 	var c: Dictionary = j.carros.values().filter(func(q): return q.lote == j.eu.casa)[0]; ok("indo de carro ao trabalho", await ate(func(): return j.eu.carro != null, 60)); ver(c.x, c.z, 9, 0.35, 0.8); j.seguir = true; await get_tree().create_timer(6.0).timeout; await foto("u5", 4)
 	ok("chegou e trabalha", await ate(func(): return j.eu.trab and j.eu.trab.min > 1, 90)); var p := meu().position; ver(p.x, p.z, 8, 0.7, 2.6); await get_tree().create_timer(1.0).timeout; await foto("u6", 5)
 

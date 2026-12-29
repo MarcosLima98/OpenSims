@@ -1,0 +1,33 @@
+class_name Criacao
+## A tela de criar o personagem e de mudar a aparência.
+static func montar(ui: Interface, ap: Dictionary, nome_fixo := "") -> void:
+	if ui.tela_ini: ui.tela_ini.queue_free(); ui.tela_ini = null
+	if ui.tela_cria: ui.tela_cria.queue_free()
+	ui.hud.visible = false; ui.tela_cria = ui.cartao(20, 24); ui.raiz.add_child(ui.tela_cria); ui.tela_cria.position = Vector2(24, 24); var v = ui.vert(9); v.custom_minimum_size.x = 430; ui.tela_cria.add_child(v); var tracos = []; var opcoes = ui.vert(8); var en = ui.campo("Nome", 24)
+	v.add_child(ui.rot("Quem vai morar aqui?" if not nome_fixo else "A aparência de " + nome_fixo, 26, Interface.BARRO, true)); if not nome_fixo: v.add_child(en)
+	v.add_child(opcoes); var desenha = func(eu_: Callable):
+		for c in opcoes.get_children(): c.queue_free()
+		var linha = func(t: String, ch: String, vs: Array, cor: bool):
+			var h = ui.hor(8); opcoes.add_child(h); var r = ui.rot(t, 14, Interface.TINTA, true); r.custom_minimum_size.x = 78; h.add_child(r); var fl = ui.flui(5); fl.custom_minimum_size.x = 340; h.add_child(fl)
+			for i in vs.size():
+				var val: Variant = "#" + vs[i] if cor else i
+				var muda = func(): ap[ch] = val; ui.quer.emit("previa", ap); eu_.call(eu_)
+				fl.add_child(ui.bolinha(Color(vs[i]), ap.get(ch) == val, muda) if cor else ui.ficha(vs[i], int(ap.get(ch, 0)) == i, muda, "", 13))
+		linha.call("Corpo", "base", ["Feminino", "Masculino"], false); linha.call("Porte", "corpo", Morador.CORPOS, false); linha.call("Pele", "pele", Interface.PELES, true); linha.call("Cabelo", "cabelo", Morador.CABELOS, false); linha.call("Cor", "corcabelo", Interface.CABS, true); linha.call("Acessório", "acess", Morador.ACESSORIOS, false); linha.call("Roupa", "roupa", Morador.ROUPAS, false); linha.call("Em cima", "corroupa", Interface.PANOS, true); linha.call("Embaixo", "corbaixo", Interface.PANOS, true)
+	desenha.call(desenha); var err = ui.corrido("", 430, 14, Interface.BARRO); err.name = "erro"
+	if not nome_fixo:
+		v.add_child(ui.rot("Jeito de ser (escolha dois)", 14, Interface.TINTA, true)); var ft = ui.flui(5); ft.custom_minimum_size.x = 430; v.add_child(ft); var dt = func(eu_: Callable):
+			for c in ft.get_children(): c.queue_free()
+			for k in ui.cat.tracos: ft.add_child(ui.ficha(ui.cat.tracos[k].nome, k in tracos, func(): _traco(tracos, k); eu_.call(eu_), ui.cat.tracos[k].desc, 13))
+		dt.call(dt)
+	v.add_child(err); var h = ui.hor(); v.add_child(h); h.add_child(ui.ficha("Sortear", false, func(): ap.merge(Interface.sortear(int(ap.get("base", 0))), true); ui.quer.emit("previa", ap); desenha.call(desenha), "", 15)); h.add_child(ui.mola())
+	h.add_child(ui.forte_botao("Mudar para a cidade" if not nome_fixo else "Pronto", func():
+		if nome_fixo: ui.quer.emit("aparencia", ap)
+		elif en.text.strip_edges().length() < 2: err.text = "Escolha um nome com pelo menos 2 letras."
+		elif tracos.size() != 2: err.text = "Escolha dois jeitos de ser."
+		else: ui.quer.emit("enviar", {"t": "criar", "nome": en.text, "ap": ap, "tracos": tracos})))
+
+static func _traco(t: Array, k: String) -> void:
+	if k in t: t.erase(k)
+	else: t.append(k)
+	if t.size() > 2: t.pop_front()

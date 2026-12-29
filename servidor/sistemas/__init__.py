@@ -1,7 +1,7 @@
 """Sistemas do jogo: cada arquivo desta pasta acrescenta regras sem mudar sala.py, vida.py ou mundo.py.
 
 Para criar um, ponha aqui um arquivo com uma classe que herda de Sistema. Ele é encontrado sozinho. O guia está em
-docs/projeto.md, e reforma.py é um exemplo pequeno.
+docs/projeto.md, e testes/test_sistemas.py tem um exemplo que usa todos os encaixes.
 """
 import importlib
 import pkgutil
