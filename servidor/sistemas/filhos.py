@@ -1,7 +1,8 @@
 """Filhos: gravidez, nascimento, adoção, o que se herda dos pais e como a criação marca quem cresce."""
 import colorsys
 
-from ..mundo import CAT, FEICOES, Erro, limpar_texto
+from ..caminho import ORTO
+from ..mundo import CAT, FAIXA, FEICOES, Erro, limpar_texto
 from . import Sistema
 from .idade import FASES, MENORES
 from .familia import MAX_CASA
@@ -184,7 +185,8 @@ class Filhos(Sistema):
         for _ in range(2 if dois else 1):
             ap, jeito, veio = herdar(m, outro, self.v.sorte)
             n = w.sistemas["familia"].chega(dono, {"nome": self._nome(ap["base"]), "ap": ap, "tracos": jeito, "fase": "bebe"})
-            n.x, n.z, n.y, n.andar = m.x, m.z, m.y, m.andar
+            x, z = self._ao_lado(m)
+            n.x, n.z, n.y, n.andar = x + 0.5, z % FAIXA + 0.5, m.y, m.andar
             w.sistemas["lacos"].pais[n.id] = [m.id, outro.id]
             for p in (m, outro):
                 w.mudar_relacao(p.id, n.id, 80 - w.relacao(p.id, n.id))
@@ -198,6 +200,17 @@ class Filhos(Sistema):
         self.contar({"barriga": {m.id: 0}, "nasceu": [n.id for n in novos], "nomes": [n.nome for n in novos],
                      "pais": [m.nome, outro.nome], "de": dono.id})
         w.gravar()
+
+    def _ao_lado(self, m):
+        """Um quadrado livre junto de m, no mesmo cômodo; sem nenhum, o dela mesma."""
+        w, (x, z) = self.w, m.quadrado()
+        com_gente = {p.quadrado() for p in w.moradores.values() if p.online}
+        agua = w.sistemas["piscina"].agua
+        for dx, dz in ORTO:
+            q = x + dx, z + dz
+            if w.livre(*q) and w.passa(x, z, dx, dz) and q not in com_gente and not agua(q):
+                return q
+        return x, z
 
     def _nome(self, base):
         usados = {m.nome.casefold() for m in self.w.moradores.values()}

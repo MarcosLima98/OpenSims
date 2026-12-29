@@ -45,7 +45,10 @@ func recebeu(d: Variant) -> void:
 	var ids: Array = d.nasceu.map(func(i): return int(i)); await get_tree().process_frame
 	if gente.has(ids[0]): jogo.parte("idade").cresceu(gente[ids[0]])
 	if gente.has(voce) and int(d.de) in [voce, gente[voce].dono]:
-		var novos := ids.filter(func(i): return gente.has(i) and gente[i].fase == "bebe"); if novos: _batizar(novos)
+		var novos := ids.filter(func(i): return gente.has(i) and gente[i].fase == "bebe"); if not novos: return
+		var fim := Time.get_ticks_msec() + 2000             # espera saber de quem puxou, para mostrar junto do nome
+		while not novos.all(func(i): return meus().filhos.any(func(q): return int(q.id) == i)) and Time.get_ticks_msec() < fim: await get_tree().process_frame
+		_batizar(novos)
 
 func _batizar(ids: Array) -> void:
 	var id: int = ids[0]; if not gente.has(id): return

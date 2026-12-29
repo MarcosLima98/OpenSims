@@ -61,6 +61,8 @@ class TestFilhos(unittest.TestCase):
         filhos_ = self.esperar(ana, 1.0)
         self.assertIn(len(filhos_), (1, 2))
         n = filhos_[0]
+        lugares = [x.quadrado() for x in (ana, *filhos_)]
+        self.assertEqual(len(set(lugares)), len(lugares))        # ninguém nasce dentro de ninguém
         self.assertEqual((n.fase, n.casa, n.mao, self.s.pais[n.id]), ("bebe", ana.casa, ana.id, [ana.id, davi.id]))
         self.assertTrue(self.s.parentes(n.id, davi.id))
         self.assertTrue(0x20 < int(n.ap["pele"][1:3], 16) < 0xe0)
@@ -120,7 +122,8 @@ class TestFilhos(unittest.TestCase):
             self.assertEqual(self.esperar(ana), [], k)   # espera um momento melhor
             setattr(ana, k, depois)
         n = self.esperar(ana, 0.1)[0]
-        self.assertEqual((n.quadrado(), n.y), (ana.quadrado(), 3.0))
+        self.assertEqual((n.andar, n.y), (1, 3.0))
+        self.assertLessEqual(abs(n.x - ana.x) + abs(n.z - ana.z), 2.0)
 
     def test_casa_cheia(self):
         ws, ana, davi = self.casal()

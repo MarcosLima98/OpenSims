@@ -363,3 +363,24 @@ func filhos() -> void:
 	for r in 6:                                          # a barriga em cada roupa, de lado
 		for s in 4: var m := Morador.new(); j.add_child(m); m.nome = "Marisol"; m.barriga = s; m.vestir(eu_.ap.merged({"roupa": r, "acess": 0, "corpo": r % 3}, true)); m.position = c + Vector3((s - 1.5) * 0.62 + (r % 3 - 1) * 2.7, 30, 6.0 + (0.0 if r < 3 else 20.0)); m.rotation.y = 1.25
 	for q in 2: j.ui.hud.visible = false; ver(c.x, c.z + 6 + q * 20, 6.6, 0.03, 0.0, 30.95); await foto("b%d" % (8 + q), 8)
+
+## A gravidez inteira pelo jogo: pede no menu da pessoa, vê a barriga crescer, o parto e o nome. testes/rapido encurta a espera.
+func gravidez() -> void:
+	await entrar(); var p: Node = j.parte("filhos"); await nova_ficha(); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Davi"
+	for t in ["Adulto", "Marido", "Criativo", "Puxa-assunto"]: await apertar(t)
+	await apertar("Trazer para casa"); ok("chegou o par", await ate(func(): return j.eu.sis.lacos.par != null, 8)); await get_tree().create_timer(0.8).timeout; await apertar("Laços")
+	var davi: Dictionary = j.gente.values().filter(func(g): return g.nome == "Davi")[0]; var pediu := false
+	for k in 5:                                          # o par anda: mira de novo se o clique errar
+		ver(davi.no.position.x, davi.no.position.z, 6, 0.5, 0.45, 1.0); await get_tree().create_timer(0.5).timeout
+		await clique(j.cam.unproject_position(davi.no.position + Vector3(0, 1.1, 0)) * get_viewport().get_screen_transform().get_scale()); await get_tree().create_timer(0.3).timeout; if j.ui.menu: await foto("v1", 2)
+		pediu = await apertar("Ter um bebê"); if pediu: break
+		j.ui.fechar()
+	ok("pediu pelo menu", pediu); ok("bebê a caminho", await ate(func(): return not p.meus().espera.is_empty(), 30)); await foto("v2", 10)
+	var eu_: Morador = meu(); var tamanhos := []; var fim := Time.get_ticks_msec() + 60000
+	while p.meus().filhos.is_empty() and Time.get_ticks_msec() < fim:
+		if eu_.barriga > 0 and not eu_.barriga in tamanhos: tamanhos.append(eu_.barriga); ver(eu_.position.x, eu_.position.z, 3.4, 0.05, eu_.rotation.y + 1.2, 1.0); await foto("v%d" % (2 + eu_.barriga), 6)
+		await get_tree().process_frame
+	ok("a barriga cresceu em três vezes", tamanhos == [1, 2, 3]); ok("nasceu", not p.meus().filhos.is_empty()); ok("abriu a escolha do nome", await ate(func(): return j.ui.modal != null, 15)); ok("diz de quem puxou", j.ui.modal.find_children("*", "Label", true, false).any(func(l): return l.text == "Cor do cabelo")); ok("nasceu ao lado", j.gente.values().filter(func(g): return g.fase == "bebe")[0].no.position.distance_to(eu_.position) > 0.6); ok("a barriga voltou", await ate(func(): return eu_.barriga == 0, 3)); await foto("v6", 25)
+	(j.ui.modal.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Zezé"; await apertar("Escolher"); ok("ganhou o nome", await ate(func(): return j.gente.values().any(func(g): return g.nome == "Zezé"), 5)); j.ui.fechar_janela()
+	var bebe: Dictionary = j.gente.values().filter(func(g): return g.nome == "Zezé")[0]; ok("é filho dos dois", bebe.fase == "bebe" and await ate(func(): return j.parte("lacos").laco(bebe.id).begins_with("filh"), 5))
+	await apertar("Puxou a quem?"); ok("mostra a herança", await ate(func(): return j.ui.modal != null, 5)); await foto("v7", 15); j.ui.fechar_janela(); ver(bebe.no.position.x, bebe.no.position.z, 4.0, 0.3, 0.45, 0.6); await foto("v8", 10)
