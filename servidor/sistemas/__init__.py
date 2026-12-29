@@ -45,6 +45,9 @@ class Sistema:
     def fez(self, m, acao, alvo, certo):
         """m terminou uma interação com alvo; certo é False se ela não agradou."""
 
+    def cresceu(self, m):
+        """m passou para outra fase da vida, que já está em m.fase."""
+
     def vontades(self, m):
         """O que m, vivendo sozinho, pode querer fazer: lista de (valor, tipo, ação, id do alvo)."""
         return []

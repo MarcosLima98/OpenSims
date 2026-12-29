@@ -37,6 +37,8 @@ def inteiro(v, lo, hi):
         raise Erro("Pedido inválido.")
     return v
 
+FEICOES = 11                   # quantas feições Rosto.FEICOES tem no jogo
+
 
 def limpar_texto(t, maximo):
     if not isinstance(t, str):
@@ -362,6 +364,11 @@ class Mundo:
             ap[c] = v
         if bruto.get("rosto") is not None:       # as feições; quem não tem usa as do próprio nome
             ap["rosto"] = inteiro(bruto["rosto"], 0, 9999)
+        g = bruto.get("genes")                   # de que rosto veio cada feição, para quem nasceu na cidade
+        if g is not None:
+            if not isinstance(g, list) or len(g) != FEICOES:
+                raise Erro("Aparência inválida.")
+            ap["genes"] = [inteiro(v, 0, 9999) for v in g]
         return ap
 
     def novo_morador(self, dados, quem=None):

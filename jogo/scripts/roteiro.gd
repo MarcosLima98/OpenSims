@@ -226,3 +226,23 @@ func rostos() -> void:
 			var m: Morador = fila[k]; m.position.z = 2.3 if k < 8 else 40.0
 			if k < 8: m.vestir({"base": g, "corpo": 1, "cabelo": [4, 0][g], "roupa": 0, "acess": 0, "pele": "#b98058", "corcabelo": "#2e1a12", "corroupa": "#3f7467", "corbaixo": "#39424f", "fase": "jovem", "rosto": 100 + k * 77}); m.position.y = 1.62 - m.esq.get_bone_global_rest(m.esq.find_bone("Head")).origin.y; m.tocar("Idle", 0); m.anim.seek(0.1, true); m.anim.pause()
 		await get_tree().create_timer(0.4).timeout; await foto("ro_feicoes%d" % g, 4)
+
+## A barriga da gravidez, a adoção, o nome do bebê e o rosto que os filhos puxam. A gravidez inteira está em testes/test_filhos.py.
+func filhos() -> void:
+	await entrar(); var p: Node = j.parte("filhos"); await apertar("+"); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Davi"
+	for t in ["Adulto", "Marido", "Criativo", "Puxa-assunto"]: await apertar(t)
+	await apertar("Trazer para casa"); ok("chegou o par", await ate(func(): return j.eu.sis.lacos.par != null, 8)); await get_tree().create_timer(0.6).timeout
+	var eu_: Morador = meu(); var v0: float = eu_.malhas.cima_2.mesh.get_aabb().size.z
+	p._barrigas({str(j.voce): 3})
+	ok("a barriga cresce", eu_.malhas.cima_2.mesh.get_aabb().size.z > v0 + 0.03); p._barrigas({str(j.voce): 0}); ok("e volta", absf(eu_.malhas.cima_2.mesh.get_aabb().size.z - v0) < 0.001)
+	await apertar("Laços"); await apertar("Adotar"); ok("abriu a adoção", await ate(func(): return j.ui.modal != null, 15)); await foto("b4", 25); (j.ui.modal.find_children("*", "Button", true, false).filter(func(b): return b.text == "Adotar")[0] as Button).pressed.emit(); ok("nome do bebê adotado", await ate(func(): return j.gente.values().any(func(g): return g.fase == "bebe") and j.ui.modal != null, 6))
+	(j.ui.modal.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Zezé"; await foto("b5", 25); await apertar("Escolher"); ok("ganhou o nome", await ate(func(): return j.gente.values().any(func(g): return g.nome == "Zezé") and j.parte("familia").faixa.find_children("*", "Label", true, false).any(func(l): return l.text == "Zezé"), 5)); await get_tree().create_timer(0.5).timeout; await foto("b6", 6)
+	var bebe: Dictionary = j.gente.values().filter(func(g): return g.nome == "Zezé")[0]; ok("é filho dos dois", await ate(func(): return j.parte("lacos").laco(bebe.id).begins_with("filh"), 5))
+	var pai: Morador = j.gente.values().filter(func(g): return g.nome == "Davi")[0].no; var c: Vector3 = eu_.position; var x := 0
+	for q in [[eu_.ap, "adulto"], [{"genes": 1}, "crianca"], [{"genes": 1}, "jovem"], [pai.ap, "adulto"]]:
+		var a: Dictionary = q[0]; if a.has("genes") and a.genes is int: a = pai.ap.duplicate(); a.erase("fase"); a.genes = range(11).map(func(k): return int(eu_.ap.get("rosto", "Marisol".hash() % 10000)) if k % 2 else int(pai.ap.rosto)); a.pele = "#" + Color(eu_.ap.pele).lerp(Color(pai.ap.pele), 0.5).to_html(false); a.corcabelo = eu_.ap.corcabelo; a.base = 0
+		var m := Morador.new(); j.add_child(m); m.fase = q[1]; m.nome = "Marisol"; m.vestir(a.merged({"cabelo": 3, "roupa": 0, "acess": 0}, true)); m.position = c + Vector3((x - 1.5) * 0.6, 0, 3); x += 1
+	ver(c.x, c.z + 3, 2.2, 0.02, 0.0, 1.35); await foto("b7", 10)
+	for r in 6:                                          # a barriga em cada roupa, de lado
+		for s in 4: var m := Morador.new(); j.add_child(m); m.nome = "Marisol"; m.barriga = s; m.vestir(eu_.ap.merged({"roupa": r, "acess": 0, "corpo": r % 3}, true)); m.position = c + Vector3((s - 1.5) * 0.62 + (r % 3 - 1) * 2.7, 30, 6.0 + (0.0 if r < 3 else 20.0)); m.rotation.y = 1.25
+	for q in 2: j.ui.hud.visible = false; ver(c.x, c.z + 6 + q * 20, 6.6, 0.03, 0.0, 30.95); await foto("b%d" % (8 + q), 8)

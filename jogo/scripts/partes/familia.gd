@@ -18,7 +18,7 @@ func _mao(g: Dictionary) -> int: return g.dono if g.dono else g.id
 
 func eu_mudou() -> void:
 	if not faixa: return
-	var f := _familia(); var chave_: Array = [f.gente.map(func(m): return [m.id, [gente[int(m.id)].no.ap, gente[int(m.id)].fase] if gente.has(int(m.id)) else null]), f.cabe]
+	var f := _familia(); var chave_: Array = [f.gente.map(func(m): return [m.id, [gente[int(m.id)].no.ap, gente[int(m.id)].fase, gente[int(m.id)].nome] if gente.has(int(m.id)) else null]), f.cabe]
 	if str(chave_) != str(visto): visto = chave_; _montar(f)
 	for m in f.gente: if retratos.has(int(m.id)): retratos[int(m.id)].mostrar(m, int(m.id) == voce)
 

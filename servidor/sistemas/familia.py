@@ -27,6 +27,13 @@ class Familia(Sistema):
             raise Erro("Você ainda não tem casa para receber a família.")
         if len(w.gente(m.casa)) >= MAX_CASA:
             raise Erro(f"A casa já tem {MAX_CASA} moradores.")
+        n = self.chega(m, p)
+        self.contar({"novo": n.id}, m)
+        w.gravar()
+
+    def chega(self, m, p):
+        """Põe na casa de m alguém descrito em p, já parte da família do jogador."""
+        w = self.w
         n = w.novo_morador(p, m)
         n.dono, n.casa = m.mao, m.casa
         n.online, n.guiado = True, False
@@ -35,10 +42,9 @@ class Familia(Sistema):
             if x is not n:
                 w.mudar_relacao(x.id, n.id, LACO)
         self.v.eventos.append((None, ["mor", n.publico()]))
-        self.contar({"novo": n.id}, m)
         for s in w.sistemas.values():
             s.chegou(n)
-        w.gravar()
+        return n
 
     def painel(self, m):
         r = []

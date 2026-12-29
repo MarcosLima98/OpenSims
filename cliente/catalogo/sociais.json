@@ -22,6 +22,10 @@
   "pedir_namoro":{"nome":"Pedir em namoro","icone":"💕","dur":8,"rel":8,"pede":true,"nec":{"companhia":18},"min":35,"romance":{"estado":[""],"min":45,"mais":10,"vira":"namoro"}},
   "pedir_casamento":{"nome":"Pedir em casamento","icone":"💍","dur":10,"rel":10,"custo":80,"pede":true,"nec":{"companhia":25},"min":55,"romance":{"estado":["namoro"],"min":75,"mais":10,"vira":"noivado"}},
   "casar":{"nome":"Casar","icone":"💒","dur":20,"rel":12,"custo":150,"pede":true,"nec":{"companhia":30,"lazer":30},"min":55,"romance":{"estado":["noivado"],"min":75,"mais":15,"vira":"casamento"}},
-  "separar":{"nome":"Terminar a relação","icone":"💔","dur":10,"rel":-35,"nec":{},"min":-100,"romance":{"estado":["namoro","noivado","casamento"],"vira":"fim"}}
+  "separar":{"nome":"Terminar a relação","icone":"💔","dur":10,"rel":-35,"nec":{},"min":-100,"romance":{"estado":["namoro","noivado","casamento"],"vira":"fim"}},
+  "ter_bebe":{"nome":"Ter um bebê","icone":"👶","dur":12,"rel":6,"pede":true,"bebe":true,"nec":{"companhia":20},"min":50,"romance":{"estado":["namoro","noivado","casamento"],"min":60,"mais":5}},
+  "contar_historia":{"nome":"Contar uma história","icone":"📖","dur":14,"rel":7,"so_fase":["bebe","crianca"],"nec":{"companhia":12,"lazer":6},"nec_alvo":{"lazer":30,"companhia":30,"energia":10},"min":-100},
+  "ajudar_licao":{"nome":"Ajudar na lição","icone":"✏️","dur":18,"rel":6,"so_fase":["crianca","adolescente"],"ensina":"saber","nec":{"companhia":10},"nec_alvo":{"companhia":20},"min":-100},
+  "conversa_seria":{"nome":"Ter uma conversa séria","icone":"🗨️","dur":14,"rel":5,"falha":0.2,"so_fase":["adolescente"],"ensina":"prosa","nec":{"companhia":14},"nec_alvo":{"companhia":35},"min":-100}
  }
 }

@@ -25,7 +25,7 @@ static func montar(ui: Interface, ap: Dictionary, nome_fixo := "", novo := {}) -
 			for k in ps: fl.add_child(ui.ficha(PARENTES[k], ap.get("parente", "nenhum") == k, func(): ap.parente = k; eu_.call(eu_), "", 13))
 		linha.call("Corpo", "base", ["Feminino", "Masculino"], false);
 		if ap.get("fase", "jovem") in ["jovem", "adulto"]: linha.call("Porte", "corpo", Morador.CORPOS, false)
-		var hr = ui.hor(8); opcoes.add_child(hr); var rr = ui.rot("Rosto", 14, Interface.TINTA, true); rr.custom_minimum_size.x = 78; hr.add_child(rr); hr.add_child(ui.ficha("Outro rosto", false, func(): ap["rosto"] = randi() % 10000; ui.quer.emit("previa", ap), "Sorteia nariz, boca, queixo e olhos", 13))
+		var hr = ui.hor(8); opcoes.add_child(hr); var rr = ui.rot("Rosto", 14, Interface.TINTA, true); rr.custom_minimum_size.x = 78; hr.add_child(rr); hr.add_child(ui.ficha("Outro rosto", false, func(): ap["rosto"] = randi() % 10000; ap.erase("genes"); ui.quer.emit("previa", ap), "Sorteia nariz, boca, queixo e olhos", 13))
 		linha.call("Pele", "pele", Interface.PELES, true); linha.call("Cabelo", "cabelo", Morador.CABELOS, false); linha.call("Cor", "corcabelo", Interface.CABS, true); linha.call("Acessório", "acess", Morador.ACESSORIOS, false); linha.call("Roupa", "roupa", Morador.ROUPAS, false); linha.call("Em cima", "corroupa", Interface.PANOS, true); linha.call("Embaixo", "corbaixo", Interface.PANOS, true)
 	desenha.call(desenha); var err = ui.corrido("", 430, 14, Interface.BARRO); err.name = "erro"
 	if not nome_fixo:
@@ -33,7 +33,7 @@ static func montar(ui: Interface, ap: Dictionary, nome_fixo := "", novo := {}) -
 			for c in ft.get_children(): c.queue_free()
 			for k in ui.cat.tracos: ft.add_child(ui.ficha(ui.cat.tracos[k].nome, k in tracos, func(): _traco(tracos, k); eu_.call(eu_), ui.cat.tracos[k].desc, 13))
 		dt.call(dt)
-	v.add_child(err); var h = ui.hor(); v.add_child(h); h.add_child(ui.ficha("Sortear", false, func(): ap.merge(Interface.sortear(int(ap.get("base", 0))), true); ui.quer.emit("previa", ap); desenha.call(desenha), "", 15)); h.add_child(ui.mola())
+	v.add_child(err); var h = ui.hor(); v.add_child(h); h.add_child(ui.ficha("Sortear", false, func(): ap.erase("genes"); ap.merge(Interface.sortear(int(ap.get("base", 0))), true); ui.quer.emit("previa", ap); desenha.call(desenha), "", 15)); h.add_child(ui.mola())
 	if novo.has("cancelar"): h.add_child(ui.ficha("Cancelar", false, novo.cancelar, "", 15))
 	h.add_child(ui.forte_botao(novo.get("botao", "Mudar para a cidade") if not nome_fixo else "Pronto", func():
 		if nome_fixo: ui.quer.emit("aparencia", ap)
