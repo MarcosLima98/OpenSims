@@ -45,7 +45,8 @@ Para pôr o jogo no menu de aplicativos:
 Se depois mudar esta pasta de lugar, rode de novo. Para tirar do menu:
     ./instalar.sh --remover
 
-Precisa de um computador de 64 bits (x86_64) com placa de vídeo que aceite Vulkan. Não é preciso instalar mais nada.
+Precisa de Ubuntu 22.04 ou mais novo, ou outro Linux da mesma época, em um computador de 64 bits (x86_64) com placa
+de vídeo que aceite Vulkan. Não é preciso instalar mais nada.
 
 A sua cidade, os seus personagens e os seus mods ficam em ~/.local/share/opensim, fora desta pasta. Para atualizar
 o jogo, apague esta pasta e extraia a nova: a cidade continua lá.
