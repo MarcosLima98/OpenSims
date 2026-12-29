@@ -252,28 +252,39 @@ func _cenario(dt: float) -> void:
 		com = par; for q in Gestos.CENAS[icone if inicia else par.icone]: if (junto_t if inicia else par.junto_t) >= q[0]: parte = q[1]
 	if parte != antes: vida.parar(); feito = 0.0
 	if parte != "":
-		solta_t = 0.8; var a := rpos if inicia else com.rpos; var b := com.rpos if inicia else rpos; var d := Vector3(b.x - a.x, 0, b.z - a.z).normalized(); var meio := Vector3(a.x + b.x, 0, a.z + b.z) / 2; if not inicia: d = -d
+		larga = 0.0; solta_t = 0.8; var a := rpos if inicia else com.rpos; var b := com.rpos if inicia else rpos; var d := Vector3(b.x - a.x, 0, b.z - a.z).normalized(); var meio := Vector3(a.x + b.x, 0, a.z + b.z) / 2; if not inicia: d = -d
 		var quer: float = Gestos.PERTO[parte] + (0.035 * (int(ap.corpo == 2) + int(com.ap.corpo == 2)) if parte in ["abraco", "beijo"] else 0.0)
-		perto_k = move_toward(perto_k, quer, dt * 0.55); lado_k = move_toward(lado_k, 0.055 if parte == "abraco" else 0.0, dt * 0.15); junto_k = minf(1.0, junto_k + dt / 0.75)
+		if inicia:                                       # chega até encostar, nunca até entrar
+			var ap := Volume.aperto(vida, com.vida, d) if junto_k > 0.1 else 0.0; com.perto_k = perto_k
+			perto_k = maxf(quer, perto_k + clampf((ap - Volume.PERTO + 0.014) * 3.5, -0.28 * float(junto_k > 0.85), 0.9) * dt)
+		else: perto_k = com.perto_k
+		lado_k = move_toward(lado_k, 0.055 if parte == "abraco" else 0.0, dt * 0.15); junto_k = minf(1.0, junto_k + dt / 0.75)
 		junto_em = meio - d * perto_k * 0.5 + Vector3(d.z, 0, -d.x) * lado_k
 	else:
-		junto_k = maxf(0.0, junto_k - dt / 0.7); if pose != "conversar": junto_k = 0.0; solta_t = 0.0 if pose != "parado" else solta_t
+		larga = larga + dt if junto_k > 0.0 and pose in ["conversar", "parado"] else 9.0; junto_k = maxf(0.0, junto_k - dt / 0.7 * float(larga > 0.55));      # primeiro abre os braços, depois recua
+		if larga < 0.55: solta_t = 0.8
+		if not pose in ["conversar", "parado"]: junto_k = 0.0; solta_t = 0.0 if pose != "parado" else solta_t
 		if junto_k <= 0.0: perto_k = 0.66; lado_k = 0.0; com = null
 	if com != null and not is_instance_valid(com): com = null
 
 ## Mãos, rosto e tronco nos momentos a dois. Os lugares são medidos no peito da outra pessoa.
 func _a_dois(dt: float) -> void:
-	var o := com; var pt: Transform3D = o.vida.peito; var d := Vector3(o.position.x - position.x, 0, o.position.z - position.z).normalized(); var esquerda := Vector3(d.z, 0, -d.x); var ombro: float = vida.peito.origin.y + 0.2 * escala; var alto: float = clampf(ombro - pt.origin.y - 0.2 * o.escala, 0.0, 0.8)
+	var o := com; var pt: Transform3D = o.vida.peito; var d := Vector3(o.position.x - position.x, 0, o.position.z - position.z).normalized(); var esquerda := Vector3(d.z, 0, -d.x); vida.na_ponta = move_toward(vida.na_ponta, 0.0, dt * 3.0 * float(parte != "beijo")); var ombro: float = vida.peito.origin.y + 0.2 * escala; var alto: float = clampf(ombro - pt.origin.y - 0.2 * o.escala, 0.0, 0.8)
 	var pega := func(i: int, p: Vector3, palma: Vector3, polo: Vector3) -> void: vida.alvos[i] = {"p": Vector3(p.x, minf(p.y, ombro + 0.12), p.z), "palma": palma, "polo": polo}
 	vida.olhar = o.olhos(); falando = false; var pronto := junto_k > 0.55; var inc := Vector3.ZERO; var tb := Vector3.ZERO; var bx := 0.0; var joelho := 0.0
 	match parte:
 		"abraco":
-			var e := o.escala; inc.x = 0.06 + alto * 1.1; bx = alto * 0.35; tb = Vector3(0.05, 0.0, 0.16)
-			if pronto: vida.olhar = position + d * 2.5 + esquerda * 0.5 + Vector3(0, 1.2 * escala, 0); pega.call(1, pt * (Vector3(0.0, 0.2, -0.16) * e), pt.basis.z, Vector3(-0.9, 0.55, 0.0)); pega.call(0, pt * (Vector3(0.0, 0.02 + 0.03 * sin(tempo * 5.0), -0.17) * e), pt.basis.z, Vector3(0.9, -0.5, 0.0))
+			if feito < 0.1 or cima == 0: cima = 1 if ombro - pt.origin.y - 0.2 * o.escala > (-0.005 if inicia else 0.005) else -1
+			var e := o.escala; var curto := smoothstep(0.1, 0.35, pt.origin.y + 0.2 * e - ombro); inc.x = 0.17 + alto * 1.0; bx = alto * 0.12; tb = Vector3(0.05, 0.0, 0.16)
+			if pronto:
+				vida.olhar = position + d * 2.5 + esquerda * 0.5 + Vector3(0, 1.2 * escala, 0)
+				for i in 2:
+					avanco[i] = clampf(avanco[i] + dt * (1.7 if vida.braco_reto(i) < 0.93 else -1.2 if vida.braco_reto(i) > 0.96 else 0.0) * float(feito > 0.7), 0.0, 2.0) if feito > 0.1 else 0.0      # a mão dá a volta até onde o braço alcança
+					var da_volta := smoothstep(0.0, 1.0, avanco[i]); var chega_la := smoothstep(1.0, 2.0, avanco[i]); var l: float = -Animador.LADOS[i]; var pat := 0.02 * sin(tempo * 5.0) * float(i == 0) * chega_la; pega.call(i, pt * (Vector3(lerpf(0.36 if cima > 0 else 0.3, 0.2 if cima > 0 else 0.17, smoothstep(1.0, 1.8, feito)) * l, 0.08 if cima > 0 else -0.2, lerpf(0.06, -0.03, smoothstep(1.0, 1.8, feito))).lerp(Vector3(0.24 * l, 0.08 if cima > 0 else -0.2, -0.15), da_volta).lerp(Vector3(0.09 * l, (0.13 - 0.1 * float(i == 0) if cima > 0 else -0.2 - 0.06 * float(i == 0)) + pat, -0.16).lerp(Vector3(0.17 * l, -0.1, -0.03), curto), chega_la) * e), pt.basis.z.lerp(-pt.basis.x * l, 1.0 - maxf(chega_la, 0.7 * smoothstep(1.3, 2.2, feito)) * (1.0 - curto)).normalized(), Vector3(-0.9 * l, 0.25 if cima > 0 else -0.8, 0.0)); vida.alvos[i]["rumo"] = esquerda * l * maxf(chega_la, 0.75 * smoothstep(1.3, 2.2, feito)) * (1.0 - curto)
 			beijando = move_toward(beijando, 1.0 if feito > 1.1 else 0.0, dt * 4)
 		"beijo":
 			var falta := (o.vida.boca - vida.boca).dot(d) if vida.active and o.vida.active else 0.0; inc.x = vida.inclina.x; bx = vida.baixa; tb = Vector3(0, 0, 0.24)
-			if feito > 0.6: inc.x = clampf(inc.x + clampf(falta - 0.02, -0.3, 0.3) * dt * 3.2, -0.12, 0.5); bx = clampf(bx + (vida.boca.y - o.vida.boca.y) * dt * 2.5, 0.0, 0.16)
+			if feito > 0.6: inc.x = clampf(inc.x + clampf(falta - 0.02, -0.3, 0.3) * dt * 1.8, -0.12, 0.5); bx = clampf(bx + (vida.boca.y - o.vida.boca.y) * dt * 2.5, 0.0, 0.05); vida.na_ponta = clampf(vida.na_ponta + (o.vida.boca.y - vida.boca.y) * dt * 9.0, 0.0, 1.0)
 			vida.olhar = o.vida.boca
 			if pronto:
 				var cabeca: Vector3 = o.vida.onde.Head
@@ -297,11 +308,16 @@ func _agir(dt: float, chao: Callable, ps: String) -> void:
 	var perto: bool = visible and _na_tela()
 	vida.active = perto and not carro and (pose != "deitar" or fase != "bebe"); falando = false; tom = ""; vida.alvos = [null, null]
 	if not vida.active: vida.soltar(); return
-	vida.chao = chao.call(position.x, position.z); vida.peso_corpo = clampf(humor / 55.0, 0.0, 1.0); vida.animo = clampf(humor / 100.0, 0.0, 1.0); vida.falando = false; vida.outro = com.vida if com and junto_k > 0.2 and com.vida.active else null
+	vida.chao = chao.call(position.x, position.z); vida.peso_corpo = clampf(humor / 55.0, 0.0, 1.0); vida.animo = clampf(humor / 100.0, 0.0, 1.0); vida.falando = false; if com == null: cima = 0
+	vida.fecha_ombros = 0.42 if parte == "abraco" else 0.0; vida.cede = cima > 0 if cima else not inicia; vida.lado = [cima, cima] if cima else [-1, 1]; vida.outro = com.vida if com and junto_k > 0.2 and com.vida.active else null
 	var o_que: String = pose + icone; if o_que != foi: foi = o_que; vida.parar(); espera_gesto = randf_range(0.1, 0.5) if pose == "conversar" else randf_range(1.0, 4.0); feito = 0.0; olha_t = 0.0
 	feito += dt; espera_gesto -= dt; olha_t -= dt
 	if parte != "" and com: _a_dois(dt); return
-	beijando = move_toward(beijando, 0.0, dt * 5); var m5 := exp(-dt * 6); vida.inclina *= m5; vida.tomba *= m5; vida.baixa *= m5; vida.ajoelha *= m5
+	if com and junto_k > 0.0 and larga < 0.85:             # abre os braços por fora do outro antes de recuar
+		var d := Vector3(com.position.x - position.x, 0, com.position.z - position.z).normalized(); var esquerda := Vector3(d.z, 0, -d.x); var y: float = vida.peito.origin.y - 0.04 * escala; var f := smoothstep(0.25, 0.75, larga)
+		for i in 2: var s: float = Animador.LADOS[i]; vida.alvos[i] = {"p": Vector3(position.x, y - 0.2 * f + 0.11 * float(vida.lado[i]) * (1.0 - f), position.z) + d * lerpf(0.4, 0.24, f) + esquerda * s * lerpf(0.44, 0.36, f) * maxf(escala, com.escala), "palma": -esquerda * s, "polo": Vector3(0.8 * s, -0.6, -0.2)}
+	beijando = move_toward(beijando, 0.0, dt * 5); var m5 := exp(-dt * (2.5 if com else 6.0));      # solta o outro com calma
+	vida.inclina *= m5; vida.tomba *= m5; vida.baixa *= m5; vida.ajoelha *= m5; vida.na_ponta *= m5
 	if vida.deitado > 0.0:                                 # dorme de costas ou de lado, e muda de vez em quando
 		vida.olhar = null; vira_t -= dt; if vida.gesto: vida.parar()
 		if etapa == "acorda": vida.vira = 0.0
@@ -357,10 +373,10 @@ static var _quadro_cam := -1; static var _planos: Array[Plane] = []; static var 
 func _na_tela() -> bool:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam == null: return true
-	if _quadro_cam != Engine.get_process_frames(): _quadro_cam = Engine.get_process_frames(); _planos = cam.get_frustum(); _cam_em = cam.global_position; _raio_fino = clampf(_raio_fino * (0.96 if _finos > 9 else 1.02), 4.0, 22.0); _finos = 0
-	var meio := global_position + Vector3(0, 0.9, 0); if _cam_em.distance_to(meio) > 34.0: return false
+	if _quadro_cam != Engine.get_process_frames(): _quadro_cam = Engine.get_process_frames(); _planos = cam.get_frustum(); _cam_em = cam.global_position; _raio_fino = clampf(_raio_fino * (0.96 if _finos > 7 else 1.02), 4.0, 22.0); _finos = 0
+	var meio := global_position + Vector3(0, 0.9, 0); if _cam_em.distance_to(meio) > 22.0: return false
 	for q in _planos: if q.distance_to(meio) > 1.6: return false
-	if vida: vida.fino = _cam_em.distance_to(meio) < _raio_fino; _finos += int(vida.fino)      # encostar sem atravessar é caro: vale para as 9 pessoas mais perto
+	if vida: vida.fino = _cam_em.distance_to(meio) < _raio_fino; _finos += int(vida.fino)      # encostar sem atravessar é caro: vale para as 7 pessoas mais perto
 	return true
 
 func olhos() -> Vector3: return vida.onde.Head + global_basis * Vector3(0, 0.05, 0.05) if vida.active and not vida.solto else global_transform * (esq.get_bone_global_pose(esq.find_bone("Head")).origin + Vector3(0, 0.05, 0.05))
@@ -370,4 +386,5 @@ func _par() -> Morador:
 	var r: Morador = null; var d := 2.2
 	for m: Morador in presentes.values(): var q := m.position.distance_to(position); if m != self and q < d and m.pose == "conversar" and not m.carro: d = q; r = m
 	return r
+var avanco := [0.0, 0.0]; var larga := 0.0; var cima := 0      # no abraço, os braços do mais alto (1) passam por fora e os do mais baixo (-1) por baixo
 var DEITA := Vector3(0, 0.03, 0.34)

@@ -47,6 +47,9 @@ var peito := Transform3D.IDENTITY; var boca := Vector3.ZERO      # onde estão n
 var virado := 0.0; var polos := [Vector3(0.75, -0.6, -0.35), Vector3(-0.75, -0.6, -0.35)]
 var esq: Skeleton3D; var o := {}; var t := 0.0; var pes := [Pe.new(), Pe.new()]; var apoio := 0; var troca := 2.0; var solto := true
 var molde: Volume; var fino := true              # de longe não dá para ver a mão encostar, e a conta é cara
+var na_ponta := 0.0                # na ponta dos pés, para alcançar quem é mais alto
+var adianta := 0.0; var fecha_ombros := 0.0; var segura := [0, 0]; var cede := false; var lado := [-1, 1]; var braco_dele := []; var lado_dele := Vector3.UP      # um dos dois ajeita os braços em volta dos braços do outro
+var toque := [Vector3.ZERO, Vector3.ZERO]      # a mão sai de onde está e vai até a outra pessoa sem pressa
 var maos_livres := true; var toca_rosto := false; var maos := [Mola.new(), Mola.new()]; var maos_peso := [0.0, 0.0]; var maos_palma := [Vector3.LEFT, Vector3.RIGHT]; var maos_dedos := [Vector3.ZERO, Vector3.ZERO]; var maos_prontas := false
 var tronco := Mola.new(); var cabeca := Mola.new(); var quadril := Mola.new(); var mira := Mola.new(); var ombros := Mola.new(); var olhos := Vector2.ZERO; var olhos_alvo := Vector2.ZERO
 var volume: Volume; var ossos_agora: Array[Transform3D] = []; var outro: Animador      # outro: quem está sendo tocado, que também tem volume
@@ -130,7 +133,7 @@ func _girar(b: int, q: Basis) -> void: var p := esq.get_bone_global_pose(b); p.b
 
 # ---------- tronco ----------
 func _corpo(dt: float, pose: Dictionary, g: Dictionary) -> void:
-	var parado := (1.0 - andando) * em_pe; troca -= dt
+	var parado := (1.0 - andando) * em_pe; troca -= dt * float(outro == null)
 	if troca <= 0: troca = randf_range(3.0, 8.0); apoio = 1 - apoio
 	# o clipe parado tem pose de luta; aqui o corpo volta a ficar de frente
 	for q in [["pelvis", 1.0], ["spine_01", 1.0], ["spine_02", 1.0], ["spine_03", 1.0], ["neck_01", 0.7]]:
@@ -147,7 +150,7 @@ func _corpo(dt: float, pose: Dictionary, g: Dictionary) -> void:
 	p.origin.y += quica * escala + corpo[6]
 	var giro_q: float = corpo[3] * parado - _fase * 0.1 * andando * lerpf(0.6, 1.4, leve)
 	p.origin += Vector3(q.x, q.y - desce, -desce * 0.9) * escala; p.origin.y -= baixa * parado + ajoelha * (esq.get_bone_global_rest(perna[0].a).origin.y - perna[0].l1 - 0.07); p.basis = Basis(Vector3.UP, giro_q) * Basis(Vector3.BACK, q.z + _fase * 0.0 + sin(_fase * 1.5) * 0.045 * andando * jeito.quadril) * p.basis; esq.set_bone_global_pose(o.pelvis, p)
-	_esticar(dt, p, parado * (1.0 - ajoelha), (desce + absf(corpo[1]) * 0.4) * escala + baixa)
+	_esticar(dt, p, parado * (1.0 - ajoelha), (desce * float(outro == null) + absf(corpo[1]) * 0.4) * escala + baixa)
 	var folego := sin(t * TAU / (3.6 * jeito.ritmo)); var riso := sin(t * 27.0) * 0.022 if rindo else 0.0
 	var vd: Vector3 = maos[1].v; var ve: Vector3 = maos[0].v; var puxa := Vector3((vd.y + ve.y) * -0.012, (vd.z - ve.z) * 0.022, (vd.x + ve.x) * 0.006).limit_length(0.12) * parado      # o tronco acompanha o embalo dos braços
 	var tr := tronco.vai(pose.tronco + Vector3(jeito.curvado + (1.0 - peso_corpo) * 0.2 + andando * lerpf(0.02, 0.1, pressa) + riso, sin(t * 0.37) * 0.03 * parado + _fase * 0.24 * andando * lerpf(0.4, 1.7, abre), sin(t * 0.53 + 2.0) * 0.012 * parado) + puxa, lerpf(1.7, 2.5, pressa), lerpf(0.75, 0.52, abre), dt)
@@ -162,7 +165,7 @@ func _esticar(dt: float, p: Transform3D, parado: float, agacha: float) -> void:
 	var volta := esq.global_transform.affine_inverse(); var piso := chao - esq.global_position.y; var sobra := 0.05
 	for i in 2:
 		var h := esq.get_bone_global_pose(perna[i].a).origin; var pe: Vector3 = volta * pes[i].onde if pes[i].u >= 1.0 else _neutro(i); var plano := Vector2(h.x - pe.x, h.z - pe.z).length(); var l: float = (perna[i].l1 + perna[i].l2) * 0.991
-		sobra = minf(sobra, tornozelo + piso + sqrt(maxf(0.0, l * l - plano * plano)) - h.y)
+		sobra = minf(sobra, tornozelo + piso + maxf(corpo[5], na_ponta) * 0.055 * escala * float(outro != null) + sqrt(maxf(0.0, l * l - plano * plano)) - h.y)
 	estica = lerpf(estica, clampf(sobra - agacha, 0.0, 0.05), 1.0 - exp(-dt * 7.0)); p.origin.y += estica * parado; esq.set_bone_global_pose(o.pelvis, p)
 var estica := 0.0
 
@@ -182,7 +185,7 @@ func _pernas(dt: float, clipe: Array) -> void:
 		# pé plantado: fica onde pisou, mesmo que o corpo balance
 		var u := pe.u; var arco := sin(PI * u) if u < 1.0 else 0.0; var pl := volta * pe.onde; pl.y = tornozelo + piso + arco * 0.055 * escala
 		var gp := wrapf(pe.giro - giro_corpo, -PI, PI); var pb := Basis(Vector3.UP, gp) * Basis(Vector3.RIGHT, arco * 0.35 * (1.0 if u < 0.5 else -0.5)) * esq.get_bone_global_rest(perna[i].c).basis
-		var ponta: float = corpo[5]; var bate: float = maxf(0.0, sin(_bate * TAU)) * float(i != apoio)      # calcanhar no ar, ou a ponta do pé batendo
+		var ponta: float = maxf(corpo[5], na_ponta); var bate: float = maxf(0.0, sin(_bate * TAU)) * float(i != apoio)      # calcanhar no ar, ou a ponta do pé batendo
 		pl.y += ponta * 0.055 * escala + corpo[6]; pb = Basis(Vector3.UP, gp) * Basis(Vector3.RIGHT, ponta * 0.42 + corpo[6] * 3.0 - bate * 0.3) * Basis(Vector3.UP, -gp) * pb
 		if ajoelha > 0.0:                                 # pé esquerdo na frente, joelho direito no chão
 			pl = pl.lerp(Vector3(s * 0.1, tornozelo + piso + (0.03 if i else 0.0), (-0.36 if i else 0.3)) * Vector3(escala, 1, escala), ajoelha); pb = pb.slerp(Basis(Vector3.RIGHT, 1.0 if i else 0.0) * esq.get_bone_global_rest(perna[i].c).basis.orthonormalized(), ajoelha)
@@ -203,7 +206,7 @@ func _pisar(i: int, dt: float, mundo: Transform3D, giro_corpo: float) -> void:
 	var erro := Vector2(pe.onde.x - fim.x, pe.onde.z - fim.z).length() / escala + absf(wrapf(gf - pe.giro, -PI, PI)) * 0.22
 	if erro > 1.0: pe.onde = fim; pe.giro = gf; return     # ficou para trás demais: não estica a perna
 	var outro: Pe = pes[1 - i]; var erro_o := Vector2(outro.onde.x - (mundo * _neutro(1 - i)).x, outro.onde.z - (mundo * _neutro(1 - i)).z).length() / escala
-	if erro > 0.085 and outro.u >= 1.0 and erro >= erro_o * 0.8: pe.de = pe.onde; pe.giro_de = pe.giro; pe.u = 0.0; pe.dur = 0.24 if erro > 0.25 else 0.36
+	if erro > (0.085 if self.outro == null or andando > 0.0 else 0.11) and outro.u >= 1.0 and erro >= erro_o * 0.8: pe.de = pe.onde; pe.giro_de = pe.giro; pe.u = 0.0; pe.dur = 0.24 if erro > 0.25 else 0.36
 
 # ---------- na cama ----------
 ## Deitado, o peito sobe e desce, e de tempos em tempos a pessoa vira de lado e encolhe as pernas.
@@ -238,17 +241,18 @@ func _cabeca(dt: float, pose: Dictionary) -> void:
 # ---------- braços ----------
 func _bracos(dt: float, pose: Dictionary, g: Dictionary) -> void:
 	var peito := esq.get_bone_global_pose(o.spine_03).basis * esq.get_bone_global_rest(o.spine_03).basis.inverse(); var volta := peito.inverse()
-	dt_agora = dt
+	dt_agora = dt; adianta = lerpf(adianta, fecha_ombros, 1.0 - exp(-dt * 5.0))
+	if adianta > 0.01: for i in 2: _girar(o["clavicle_" + "lr"[i]], Basis((peito * Vector3.UP).normalized(), -LADOS[i] * adianta))      # quem abraça traz os ombros para a frente
 	volume = molde if fino and molde and molde.pronto() else null
 	if volume: ossos_agora = Volume.quadro(volume, esq, o)
 	for i in 2:
 		var j: Dictionary = braco[i]; var s: float = LADOS[i]; var om := esq.get_bone_global_pose(j.a).origin; var cot := esq.get_bone_global_pose(j.b).origin; var mc := esq.get_bone_global_pose(j.c)
 		var base := volta * (mc.origin - om) / comprimento; var m: Variant = pose["e" if i == 0 else "d"]; var w := 0.0; var alvo := base
 		if andando > 0.01 and em_pe > 0.5: alvo.z += (base.z - 0.03) * (lerpf(0.25, 0.95, clampf(abre * 0.6 + leve * 0.4, 0.0, 1.0)) * jeito.bracos * lerpf(0.5, 1.1, animo)) * andando; alvo.y += maxf(0.0, base.z) * 0.35 * andando
-		var toca: Variant = alvos[i]; if m == null or toca != null: maos_rumo[i] = maos_rumo[i].lerp(Vector3.ZERO, 1.0 - exp(-dt * 8.0))
-		var pp := Vector3(s * 0.75, -0.6, -0.35)
+		var toca: Variant = alvos[i]; if m == null or toca != null: maos_rumo[i] = maos_rumo[i].lerp(volta * (esq.global_transform.basis.orthonormalized().inverse() * (toca.get("rumo", Vector3.ZERO) as Vector3)) if toca != null else Vector3.ZERO, 1.0 - exp(-dt * 8.0))
+		var pp := Vector3(s * 0.75, -0.6, -0.35); if toca == null: toque[i] = maos[i].x if maos_prontas else base
 		if toca != null:
-			w = 1.0; pp = toca.get("polo", pp); alvo = volta * (esq.global_transform.affine_inverse() * (toca.p as Vector3) - om) / comprimento; m = toca
+			w = 1.0; pp = toca.get("polo", pp); toque[i] = (toque[i] as Vector3).move_toward(volta * (esq.global_transform.affine_inverse() * (toca.p as Vector3) - om) / comprimento, dt * 3.2); alvo = toque[i]; m = toca
 			maos_palma[i] = maos_palma[i].lerp((volta * (esq.global_transform.basis.orthonormalized().inverse() * (toca.palma as Vector3))).normalized(), 1.0 - exp(-dt * 10.0)); maos_dedos[i] = maos_dedos[i].lerp(toca.get("dedos", Vector3(0.15, 0.2, 0.05)), 1.0 - exp(-dt * 10.0))
 		elif m != null:
 			w = m[3]; var q: Vector3 = m[0]
@@ -269,6 +273,12 @@ func _bracos(dt: float, pose: Dictionary, g: Dictionary) -> void:
 		var p := mola.vai(alvo, lerpf(lerpf(2.4, 3.5, pressa), 8.0, andando), 0.85 if m == null or toca != null else lerpf(0.76, 0.55, abre), dt); arrasto[i] = arrasto[i].lerp((mola.v * -0.07).limit_length(0.6), 1.0 - exp(-dt * 16.0)); polos[i] = polos[i].lerp(pp, 1.0 - exp(-dt * 8.0)); var k: float = smoothstep(0.0, 1.0, maos_peso[i])
 		var dir := (p * comprimento).normalized(); var meio := volta * (cot - om); var polo := (meio - dir * meio.dot(dir)); polo = polo.normalized() if polo.length() > 0.004 else Vector3(s * 0.4, -0.3, -0.8)
 		polo = polo.lerp(polos[i], k)
+		braco_dele = []; lado_dele = (esq.global_transform.basis.inverse() * Vector3.UP).normalized() * float(lado[i])
+		if outro and outro.ossos_agora and em_pe > 0.5:
+			var leva := esq.global_transform.affine_inverse() * outro.esq.global_transform
+			for b: Dictionary in outro.braco:
+				var pt: Array = [b.a, b.b, b.c, b.d.middle_03].map(func(x): return leva * outro.esq.get_bone_global_pose(x).origin); pt[0] = pt[0].lerp(pt[1], 0.2)
+				for q in 3 if cede else 1: braco_dele.append([pt[q], pt[q + 1], [0.058, 0.052, 0.038][q]])
 		outro_braco = [] if i == 0 else [esq.get_bone_global_pose(braco[0].a).origin, esq.get_bone_global_pose(braco[0].b).origin, esq.get_bone_global_pose(braco[0].c).origin, esq.get_bone_global_pose(braco[0].d.middle_03).origin]
 		if k < 0.99 and maos_livres and em_pe > 0.0: _dedos(i, Vector3(0.28, 0.4, 0.15) + Vector3(0.04, 0.06, 0.0) * sin(t * 0.7 + i * 2.0), em_pe * (1.0 - k))      # mão solta, e não de punho fechado como no clipe
 		_encostar(i, om + peito * p * comprimento, peito * polo, k, peito, mc.basis)
@@ -286,6 +296,7 @@ func _encostar(i: int, alvo: Vector3, polo: Vector3, k: float, peito: Basis, cli
 			if volume.fora(alvo + (alvo - a.origin).normalized() * 0.05, 0.02, ossos_agora) == Vector3.ZERO: break
 			alvo += fr * 0.016
 	var fim := 9 if k > 0.01 else 3                      # sem gesto o corpo muda pouco de um quadro para o outro, e a solução anterior já quase serve
+	var limpo := false
 	for volta in fim + 1:
 		outro_braco = resta if volta < 4 else []         # no fim, não entrar no corpo vale mais do que não encostar no outro braço
 		if volta == 6: polo = _abrir(i, a.origin, alvo, polo)
@@ -298,18 +309,35 @@ func _encostar(i: int, alvo: Vector3, polo: Vector3, k: float, peito: Basis, cli
 		for q: Array in [[0.0, "lowerarm0"], [0.2, "lowerarm0"], [0.45, "lowerarm1"], [0.72, "lowerarm2"]]:
 			var s := _fora(cot.lerp(pu, q[0]), volume.raios.get(q[1], 0.04) + 0.01); no_cot = _maior(no_cot, s * (1.0 - q[0])); na_mao = _maior(na_mao, s * q[0])
 		no_cot = _maior(no_cot, _fora(a.origin.lerp(cot, 0.8), volume.raios.get("upperarm2", 0.045) - 0.004) * 1.2)
-		if na_mao.length() < 0.002 and no_cot.length() < 0.002: break
+		if na_mao.length() < 0.002 and no_cot.length() < 0.002: limpo = true; break
 		if k > 0.5 and na_mao.dot(fr) > 0.1 * na_mao.length(): na_mao = na_mao.lerp(fr * na_mao.length_squared() / maxf(na_mao.dot(fr), na_mao.length() * 0.4), 0.8)      # sai pelo lado das costas da mão
 		alvo += na_mao * 1.05; var d := (alvo - a.origin).normalized(); var pl := (cot - a.origin) - d * (cot - a.origin).dot(d); polo = (pl.normalized() * maxf(0.04, pl.length()) + no_cot * 1.6 + na_mao * 0.3).normalized()
 		alvo += no_cot * clampf(1.4 - pl.length() / 0.1, 0.0, 1.2) - d * minf(no_cot.length(), 0.03)      # braço esticado não tem cotovelo para abrir: a mão cede e dobra um pouco
 	var novo := volta_p * (alvo - quer); var novo_p := volta_p * polo
 	if maos_prontas:
-		var teto: float = dt_agora * (3.4 + maos[i].v.length() * comprimento)
+		var teto: float = dt_agora * (3.4 + maos[i].v.length() * comprimento) * (1.0 if outro == null else 0.7)
 		var passo := novo - antes; var p2 := antes_p.lerp(novo_p, 1.0); var ang := antes_p.angle_to(novo_p) if antes_p.length() > 0.5 else 0.0
-		if passo.length() > teto or ang > dt_agora * 16.0:      # nunca mais depressa do que um braço de verdade
-			novo = antes + passo.limit_length(teto); if ang > dt_agora * 16.0: p2 = antes_p.lerp(novo_p, dt_agora * 16.0 / ang).normalized()
+		if passo.length() > teto or ang > dt_agora * 40.0:      # nunca mais depressa do que um braço de verdade
+			limpo = false; novo = antes + passo.limit_length(teto); if ang > dt_agora * 40.0: p2 = antes_p.lerp(novo_p, dt_agora * 40.0 / ang).normalized()
 			novo_p = p2; esq.set_bone_global_pose(j.a, a); esq.set_bone_global_pose(j.b, b); esq.set_bone_global_pose(j.c, c); esq.set_bone_pose_rotation(j.c, solta); _dobrar(j, quer + peito * novo, peito * novo_p, k, true); if k > 0.01: _mao(i, k, peito, clipe)
+	if maos_prontas and volume and k > 0.01 and not limpo:             # se ainda sobrou mão dentro do corpo, vale o lugar do quadro anterior
+		outro_braco = resta; var s0 := _dentro(j)
+		if s0 <= 0.02: segura[i] = 0
+		elif segura[i] < 4:
+			segura[i] += 1
+			var refaz := func(n: Vector3, np: Vector3) -> void: esq.set_bone_global_pose(j.a, a); esq.set_bone_global_pose(j.b, b); esq.set_bone_global_pose(j.c, c); esq.set_bone_pose_rotation(j.c, solta); _dobrar(j, quer + peito * n, peito * np, k, true); _mao(i, k, peito, clipe)
+			refaz.call(antes, antes_p); if _dentro(j) < s0 * 0.7: novo = antes; novo_p = antes_p
+			else: refaz.call(novo, novo_p)
 	memoria[i] = [novo, novo_p]
+
+## Quanto o braço está esticado: 1 é o braço reto.
+func braco_reto(i: int) -> float: var j: Dictionary = braco[i]; return 0.0 if braco.is_empty() else esq.get_bone_global_pose(j.a).origin.distance_to(esq.get_bone_global_pose(j.c).origin) / (j.l1 + j.l2)
+
+## Quanto a mão está dentro de algum corpo.
+func _dentro(j: Dictionary) -> float:
+	var m := Vector3.ZERO; for q: Array in PONTOS_MAO: m = _maior(m, _fora(esq.get_bone_global_pose(j.d[q[0]]) * (q[1] as Vector3), q[2]))
+	return m.length()
+
 var memoria := [[Vector3.ZERO, Vector3.ZERO], [Vector3.ZERO, Vector3.ZERO]]; var dt_agora := 0.016
 
 ## Quando empurrar aos poucos não resolve, testa o cotovelo em volta do eixo do ombro à mão e fica com o melhor.
@@ -322,14 +350,18 @@ func _abrir(i: int, om: Vector3, alvo: Vector3, polo: Vector3) -> Vector3:
 		soma += _fora(om.lerp(c, 0.8), volume.raios.get("upperarm2", 0.045)).length(); if soma < menor: menor = soma; melhor = q
 	return melhor
 
-const PONTOS_MAO := [["hand", Vector3(0, 0.05, 0), 0.02], ["thumb_01", Vector3(0, 0.02, 0), 0.016], ["index_01", Vector3.ZERO, 0.014], ["pinky_01", Vector3.ZERO, 0.012], ["middle_03", Vector3.ZERO, 0.01], ["middle_03", Vector3(0, 0.022, 0), 0.008], ["pinky_03", Vector3(0, 0.018, 0), 0.008], ["ring_03", Vector3(0, 0.02, 0), 0.008], ["index_03", Vector3(0, 0.02, 0), 0.008], ["thumb_03", Vector3(0, 0.02, 0), 0.009]]
+const PONTOS_MAO := [["hand", Vector3(0, 0.05, 0), 0.02], ["hand", Vector3(0, 0.085, 0), 0.018], ["thumb_01", Vector3(0, 0.02, 0), 0.016], ["index_01", Vector3.ZERO, 0.014], ["pinky_01", Vector3.ZERO, 0.012], ["middle_03", Vector3.ZERO, 0.01], ["middle_03", Vector3(0, 0.022, 0), 0.008], ["pinky_03", Vector3(0, 0.018, 0), 0.008], ["ring_03", Vector3(0, 0.02, 0), 0.008], ["index_03", Vector3(0, 0.02, 0), 0.008], ["thumb_03", Vector3(0, 0.02, 0), 0.018]]
 static func _maior(a: Vector3, b: Vector3) -> Vector3: return a if a.length_squared() >= b.length_squared() else b
 func _fora(p: Vector3, folga: float) -> Vector3:
+	folga += 0.013 * (1.0 - em_pe)                         # sentada, a pele da virilha estufa mais do que o mapa sabe
 	var r := volume.fora(p, folga, ossos_agora)
-	if outro and outro.volume and outro.ossos_agora: var m := outro.esq.global_transform.affine_inverse() * esq.global_transform; r += m.basis.inverse() * outro.volume.fora(m * (p + r), folga, outro.ossos_agora)
+	if outro and outro.volume and outro.ossos_agora: var m := outro.esq.global_transform.affine_inverse() * esq.global_transform; r += m.basis.inverse() * outro.volume.fora(m * (p + r), folga + (0.012 if folga > 0.03 else 0.007), outro.ossos_agora)
+	for q: Array in braco_dele:                          # nem nos braços de quem está sendo abraçado: o de cima passa por cima
+		var c := Geometry3D.get_closest_point_to_segment(p + r, q[0], q[1]); var d := p + r - c; var m: float = folga + q[2] - d.length()
+		if m > 0.0: d += lado_dele * 0.08; r += d.normalized() * m
 	for q in outro_braco.size() - 1:                     # o outro braço é uma fileira de cilindros
 		var a: Vector3 = outro_braco[q]; var b: Vector3 = outro_braco[q + 1]; if q == 0: a = a.lerp(b, 0.5)
-		var c := Geometry3D.get_closest_point_to_segment(p + r, a, b); var d := p + r - c; var m: float = folga + [0.05, volume.raios.get("lowerarm1", 0.04), 0.028][q] - d.length()
+		var c := Geometry3D.get_closest_point_to_segment(p + r, a, b); var d := p + r - c; var m: float = folga + [0.053, volume.raios.get("lowerarm1", 0.04) + 0.003, 0.031][q] - d.length()
 		if m > 0.0: d.z = maxf(d.z, 0.004) * 1.6; r += d.normalized() * m
 	return r
 

@@ -170,3 +170,25 @@ func animar() -> void:
 	j.rede.enviar({"t": "cancelar", "id": j.eu.fila[0].id if j.eu.fila else 0}); ok("levantou", await ate(func(): return m.pose != "sentar" and m.etapa == "", 6))
 	acao("fogao", "cozinhar"); ok("cozinhando", await ate(func(): return m.vida.gesto == "cozinha", 40)); await get_tree().create_timer(2.0).timeout
 	var mao: Vector3 = m.vida.onde.hand_r; var d: float = mao.distance_to(m.objetos_mao.panela.global_position); ok("mão na panela", d < 0.32); print("MEDE mão a ", d); ver(m.position.x, m.position.z, 4.5, 0.5, m.rotation.y + 1.9, 0.9); await foto("n2", 20)
+
+## Dois jogadores na mesma cidade, cada um com o seu jogo: testes/dois.sh abre os dois. Um puxa conversa e os dois conferem o que veem.
+func dois() -> void:
+	var eu_sou := OS.get_environment("NOME"); var puxa := eu_sou == "Marisol"; if puxa: j._quer("abrir", false)
+	else: j._quer("visitar", "127.0.0.1:" + OS.get_environment("CIDADE"))
+	await ate(func(): return j.ui.tela_cria != null or j.na_cidade, 60)
+	j.rede.enviar({"t": "criar", "nome": eu_sou, "ap": Interface.sortear(0 if puxa else 1), "tracos": ["criativo", "sociavel"] if puxa else ["sossegado", "guloso"]}); ok(eu_sou + " entrou", await ate(func(): return j.na_cidade, 60))
+	var par := "Rubens" if puxa else "Marisol"; ok("viu " + par, await ate(func(): return j.gente.values().any(func(g): return g.nome == par), 90)); var b: Morador = j.gente.values().filter(func(g): return g.nome == par)[0].no; var a := meu()
+	ok("sabe os traços de " + par, b.tracos == (["sossegado", "guloso"] if puxa else ["criativo", "sociavel"])); await get_tree().create_timer(2.0).timeout
+	if puxa: j.rede.enviar({"t": "acao", "tipo": "social", "acao": "conversar", "alvo": j.gente.values().filter(func(g): return g.nome == par)[0].id})
+	var salto := 0.0; var pa := a.position; var pb := b.position; var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < 75000 and not (a.pose == "conversar" and b.pose == "conversar"):
+		await get_tree().process_frame; var dt := maxf(get_process_delta_time(), 0.016); salto = maxf(salto, maxf(a.position.distance_to(pa), b.position.distance_to(pb)) / dt); pa = a.position; pb = b.position
+	ok("os dois conversando", a.pose == "conversar" and b.pose == "conversar"); ok("ninguém teleporta", salto < 8.0); print("MEDE maior velocidade ", salto)
+	ver((a.position.x + b.position.x) / 2, (a.position.z + b.position.z) / 2, 5.0, 0.35, a.rotation.y + PI / 2, 0.9); var vi := {}; t = Time.get_ticks_msec(); var n := 0
+	while Time.get_ticks_msec() - t < 9000:
+		await get_tree().process_frame; if a.vida.gesto: vi["eu:" + a.vida.gesto] = true
+		if b.vida.gesto: vi["par:" + b.vida.gesto] = true
+		if Time.get_ticks_msec() - t > 1500 * (n + 1) and n < 3: n += 1; if DisplayServer.get_name() != "headless": await foto("d%d" % n, 1)
+	print("MEDE distância ", a.position.distance_to(b.position), " gestos ", vi.keys()); ok("os dois fazem gestos", vi.keys().any(func(k): return k.begins_with("eu:")) and vi.keys().any(func(k): return k.begins_with("par:")))
+	ok("de frente um para o outro", (a.global_basis.z).dot((b.position - a.position).normalized()) > 0.8 and (b.global_basis.z).dot((a.position - b.position).normalized()) > 0.8)
+	if puxa: await ate(func(): return not j.gente.values().any(func(g): return g.nome == par), 60)      # a cidade é dela: só fecha depois que o outro sai

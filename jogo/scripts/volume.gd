@@ -1,7 +1,7 @@
 class_name Volume
 ## O volume do corpo, medido na malha que a pessoa veste. Serve para mãos e braços encostarem sem entrar.
 ##
-## O tronco e a cabeça viram um mapa de raios em volta da coluna, com o corpo em repouso; cada coxa, outro em volta do osso.
+## O tronco e a cabeça viram um mapa de raios em volta da coluna, com o corpo em repouso; cada coxa e cada canela, outro em volta do osso.
 ## Para testar um ponto, ele é levado de volta ao repouso pelos ossos do momento e comparado com o mapa.
 const FATIAS := 32                   # ângulos em volta do corpo
 const PASSO := 0.02                  # altura de cada fatia, em metros
@@ -24,7 +24,7 @@ class Raios:
 			var e2 := eixo(p.y + h); var d2 := Vector2(p.x - e2.x, p.z - e2.y); if d2.length() > raio(p.y + h, atan2(d2.x, d2.y)): return Vector3(0, h + folga, 0)
 		return Vector3(n.x, 0, n.y) * falta
 
-var tronco := Raios.new(); var coxas := [Raios.new(), Raios.new()]; var altura := PackedFloat32Array(); var base := []; var raios := {}
+var tronco := Raios.new(); var pernas := [Raios.new(), Raios.new(), Raios.new(), Raios.new()]; var altura := PackedFloat32Array(); var base := []; var raios := {}
 
 static func medir(chave: String, esq: Skeleton3D, malhas: Dictionary) -> Volume:
 	if not guardados.has(chave):
@@ -46,22 +46,23 @@ func pronto() -> bool:
 
 func _medir(rep: Dictionary, partes: Array) -> void:
 	for n in COLUNA: altura.append(rep[n].origin.y)
-	for l in ["l", "r"]:                                 # coxa: y ao longo do osso, do quadril para o joelho
-		var a: Vector3 = rep["thigh_" + l].origin; var d: Vector3 = (a - rep["calf_" + l].origin).normalized(); var x := (Vector3.RIGHT - d * d.x).normalized(); base.append(Transform3D(Basis(x, d, x.cross(d)), a).affine_inverse())
-	var pts := [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]; var ossos := {}
+	for l: Array in [["thigh_l", "calf_l"], ["thigh_r", "calf_r"], ["calf_l", "foot_l"], ["calf_r", "foot_r"]]:      # coxas e canelas: y ao longo do osso
+		var a: Vector3 = rep[l[0]].origin; var d: Vector3 = (a - rep[l[1]].origin).normalized(); var x := (Vector3.RIGHT - d * d.x).normalized(); base.append(Transform3D(Basis(x, d, x.cross(d)), a).affine_inverse())
+	var pts := [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]; var ossos := {}
 	for q2: Array in partes:
 		var m: Array = q2[0].surface_get_arrays(0); var p: PackedVector3Array = m[0]; var b: PackedInt32Array = m[Mesh.ARRAY_BONES]; var w: PackedFloat32Array = m[Mesh.ARRAY_WEIGHTS]; var idx: PackedInt32Array = m[Mesh.ARRAY_INDEX]; var k := b.size() / p.size(); var ob: Array = q2[1]
 		var de := PackedByteArray(); de.resize(p.size())
 		for i in p.size():
-			var braco := 0.0; var cl := 0.0; var cr := 0.0; var forte := ""; var fw := 0.0; var baixo := 0.0
+			var braco := 0.0; var cl := 0.0; var cr := 0.0; var forte := ""; var fw := 0.0; var baixo := 0.0; var bl := 0.0
 			for q in k:
 				var pw := w[i * k + q]; if pw <= 0.001: continue
 				var o: String = ob[b[i * k + q]]; if pw > fw: fw = pw; forte = o
 				if o.begins_with("thigh_l"): cl += pw
 				elif o.begins_with("thigh_r"): cr += pw
+				elif o.begins_with("calf_l"): bl += pw
 				elif o.begins_with("calf") or o.begins_with("foot") or o.begins_with("ball"): baixo += pw
 				elif (o.ends_with("_l") or o.ends_with("_r")) and not o.begins_with("eye") and not o.begins_with("clavicle"): braco += pw
-			de[i] = 9 if braco > 0.35 or baixo > 0.6 else 1 if cl > 0.55 else 2 if cr > 0.55 else 0
+			de[i] = 9 if braco > 0.35 else 3 if bl > 0.55 else 4 if baixo > 0.55 else 1 if cl > 0.55 else 2 if cr > 0.55 else 0
 			if forte.begins_with("lowerarm") or forte.begins_with("upperarm"):      # grossura do braço, já com a manga
 				var a: Vector3 = rep[forte].origin; var c: Vector3 = rep[forte.replace("upperarm", "lowerarm") if forte.begins_with("upper") else forte.replace("lowerarm", "hand")].origin; var u := (p[i] - a).dot((c - a).normalized()) / a.distance_to(c)
 				if u > 0.05 and u < 1.0: var ch: String = forte.get_slice("_", 0) + str(int(u * 3.0)); if not ossos.has(ch): ossos[ch] = []
@@ -73,7 +74,7 @@ func _medir(rep: Dictionary, partes: Array) -> void:
 			var a := p[idx[i]]; var u := p[idx[i + 1]] - a; var v := p[idx[i + 2]] - a; var n2 := clampi(ceili(maxf(u.length(), maxf(v.length(), u.distance_to(v))) / 0.014), 1, 8)
 			for x in n2 + 1: for y in n2 + 1 - x: pts[t].append(a + u * (float(x) / n2) + v * (float(y) / n2))
 	for c in ossos: ossos[c].sort(); raios[c] = ossos[c][int(ossos[c].size() * 0.85)]
-	tronco.topo = lerpf(altura[3], altura[4], 0.6); _mapa(tronco, pts[0]); for i in 2: _mapa(coxas[i], base[i] * pts[i + 1])
+	tronco.topo = lerpf(altura[3], altura[4], 0.6); _mapa(tronco, pts[0]); for i in 4: _mapa(pernas[i], base[i] * pts[i + 1])
 	if na_hora: feito = true
 
 func _mapa(m: Raios, p: PackedVector3Array) -> void:
@@ -97,8 +98,36 @@ func _mapa(m: Raios, p: PackedVector3Array) -> void:
 static func quadro(v: Volume, e: Skeleton3D, o: Dictionary) -> Array[Transform3D]:
 	var t: Array[Transform3D] = []
 	for n in COLUNA: t.append(e.get_bone_global_rest(o[n]) * e.get_bone_global_pose(o[n]).affine_inverse())
-	for i in 2: var b: int = o["thigh_" + "lr"[i]]; t.append(v.base[i] * e.get_bone_global_rest(b) * e.get_bone_global_pose(b).affine_inverse())
+	for i in 4:                                          # em pé, a mão não chega na canela: só as coxas contam
+		var b: int = o[["thigh_l", "thigh_r", "calf_l", "calf_r"][i]]
+		if i == 2 and ["l", "r"].all(func(x): return (e.get_bone_global_pose(o["thigh_" + x]).origin - e.get_bone_global_pose(o["calf_" + x]).origin).normalized().y > 0.75): break
+		t.append(v.base[i] * e.get_bone_global_rest(b) * e.get_bone_global_pose(b).affine_inverse())
 	return t
+
+## Pontos da pele de frente, do pescoço ao joelho, com os ossos de agora. Em volta de 100: serve para dois corpos não se atravessarem.
+func frente(t: Array[Transform3D]) -> PackedVector3Array:
+	var r := PackedVector3Array(); var volta := t.map(func(q): return q.affine_inverse())
+	for m: Raios in [tronco, pernas[0], pernas[1]]:
+		for l in range(1, m.linhas - 1, 3):
+			var y := m.y0 + l * PASSO; var i := 0; if m == tronco: while i < 4 and y > altura[i + 1]: i += 1
+			if m == tronco and y < altura[0] - 0.02 or m != tronco and y < -0.46: continue
+			var f := clampf((y - altura[i]) / maxf(0.001, altura[i + 1] - altura[i]), 0.0, 1.0) if m == tronco else 0.0
+			for j in range(-7, 8, 2 if m == tronco else 3):
+				var q := m.r[l * FATIAS + (j + FATIAS) % FATIAS]; if q <= 0.0: continue
+				var a := j * TAU / FATIAS; var p := Vector3(m.cx[l] + sin(a) * q, y, m.cz[l] + cos(a) * q)
+				r.append((volta[i] * p).lerp(volta[i + 1] * p, f) if m == tronco else volta[6 + int(m == pernas[1])] * p)
+	return r
+
+## Quanto o corpo de um entra no do outro na direção d, que vai do primeiro para o segundo, em metros.
+const PERTO := 0.09                  # começa a sentir o outro a essa distância
+static func aperto(a: Animador, b: Animador, d: Vector3) -> float:
+	var pior := 0.0
+	for par: Array in [[a, b, d], [b, a, -d]]:
+		var x: Animador = par[0]; var y: Animador = par[1]; if x.volume == null or y.volume == null or x.ossos_agora.is_empty() or y.ossos_agora.is_empty(): return 0.0
+		var leva := y.esq.global_transform.affine_inverse() * x.esq.global_transform; var para := (y.esq.global_transform.basis.inverse() * (par[2] as Vector3)).normalized()
+		for p in x.volume.frente(x.ossos_agora):
+			var v := y.volume.fora(leva * p, PERTO, y.ossos_agora); var l := v.length(); if l > 0.0: pior = maxf(pior, l / maxf(0.7, -v.dot(para) / l))
+	return pior
 
 ## Para onde e quanto empurrar um ponto de raio `folga` até sair do corpo. Tudo no espaço do esqueleto.
 func fora(p: Vector3, folga: float, t: Array[Transform3D]) -> Vector3:
@@ -108,7 +137,7 @@ func fora(p: Vector3, folga: float, t: Array[Transform3D]) -> Vector3:
 	while i < 4 and y > altura[i + 1]: i += 1
 	var f := clampf((y - altura[i]) / maxf(0.001, altura[i + 1] - altura[i]), 0.0, 1.0) if y > altura[0] else 0.0; var q := (t[i] * p).lerp(t[i + 1] * p, f)
 	var s := tronco.sai(q, folga); if s != Vector3.ZERO: r = (t[i].basis.inverse() * s).lerp(t[i + 1].basis.inverse() * s, f)
-	for k in 2:
+	for k in t.size() - 6:
 		var c := t[6 + k] * (p + r); if c.y > 0.02 or c.y < -0.5: continue
-		s = coxas[k].sai(c, folga); if s != Vector3.ZERO: r += t[6 + k].basis.inverse() * s
+		s = pernas[k].sai(c, folga); if s != Vector3.ZERO: r += t[6 + k].basis.inverse() * s
 	return r
