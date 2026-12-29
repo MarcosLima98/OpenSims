@@ -25,6 +25,9 @@ class Sistema:
         """Dados em formato JSON, ou None se não há nada para guardar."""
         return None
 
+    def nasceu(self, m, dados):
+        """Alguém está sendo criado com esses dados e ainda não entrou na cidade. Recusa com Erro."""
+
     # ---------- simulação ----------
     def ligar(self, vida):
         self.v = vida
@@ -34,6 +37,9 @@ class Sistema:
 
     def viver(self, m, dt, minutos):
         """Uma vez por passo para cada morador presente."""
+
+    def permite(self, m, tipo, acao=None, alvo=None):
+        """Recusa com Erro algo que m não pode fazer. tipo é o da tarefa, ou "construir", "carro" e "emprego"."""
 
     def pode(self, m, t):
         """Confere uma tarefa antes de ela entrar na fila. Recusa com Erro."""

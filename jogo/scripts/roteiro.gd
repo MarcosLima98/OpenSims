@@ -131,3 +131,30 @@ func queda() -> void:
 	j._quer("voltar", null); await get_tree().create_timer(1.5).timeout; j._quer("visitar", "127.0.0.1:8472"); ok("computador novo pede para criar", await ate(func(): return j.ui.tela_cria != null, 60)); await get_tree().create_timer(0.3).timeout
 	ok("botão já moro aqui", await apertar("Já moro")); await get_tree().process_frame; var e: LineEdit = j.ui.modal.find_children("*", "LineEdit", true, false)[0]; e.text = "aaaa-aaaa"; await apertar("Entrar"); ok("recusou código errado", await ate(func(): return "não vale" in j.parte("conexao").erro_codigo.text, 5)); await foto("q5", 4)
 	e.text = codigo.to_lower(); await apertar("Entrar"); ok("entrou com o código", await ate(func(): return j.na_cidade, 60)); ok("é o mesmo personagem", j.voce == eu_era); await get_tree().create_timer(1.0).timeout; await foto("q6", 4)
+
+## Fotos de todas as idades lado a lado, paradas, andando, sentadas e deitadas.
+func idades() -> void:
+	await entrar(); var c: Vector3 = meu().position; var ns := []; var n := 0
+	for q in [["bebe", 0], ["crianca", 0], ["crianca", 1], ["adolescente", 0], ["adolescente", 1], ["jovem", 0], ["adulto", 1], ["idoso", 0], ["idoso", 1]]:
+		var m := Morador.new(); j.add_child(m); m.fase = q[0]; m.vestir({"base": q[1], "corpo": 1, "cabelo": n % 8, "roupa": n % 6, "acess": 0, "pele": "#b98058", "corcabelo": "#4a2b1b", "corroupa": "#3f7467", "corbaixo": "#5f638f"}); m.position = c + Vector3((n - 4) * 0.85, 0, 0); ns.append(m); n += 1; print("MEDE ", q, " escala ", m.escala)
+	ver(c.x, c.z, 8.5, 0.1, 0.0, 0.9); await foto("i1", 30)
+	for p in [["andar", "i2"], ["sentar", "i3"], ["deitar", "i4"], ["conversar", "i5"]]:
+		for i in ns.size(): ns[i].posicao([0, c.x + (i - 4) * 0.85, 0.0 if p[0] in ["andar", "conversar"] else 0.5, c.z, 0.0, p[0], "", 0, 0, 0])
+		for k in 40:
+			for m in ns: m.passo(0.016, j.cidade.altura, false)
+			await get_tree().process_frame
+		await foto(p[1], 1)
+	ver(c.x - 2.5, c.z, 3.4, 0.05, 0.0, 0.9); await foto("i6", 4); ver(c.x + 2.8, c.z, 2.6, 0.05, 0.0, 1.35); await foto("i7", 4)
+
+## Traz um bebê, cuida dele, comemora aniversários e muda a velocidade do tempo.
+func fases() -> void:
+	await entrar(); var primeira: int = j.voce; ok("começa jovem", j.gente[primeira].fase == "jovem")
+	await apertar("+"); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Bento"; await apertar("Bebê"); ok("prévia virou bebê", j.previa.fase == "bebe" and j.previa.escala < 0.7); await foto("f1", 20)
+	for t in ["Criativo", "Puxa-assunto"]: await apertar(t)
+	await apertar("Trazer para casa"); ok("bebê chegou", await ate(func(): return j.gente.values().any(func(g): return g.fase == "bebe"), 8)); await get_tree().create_timer(1.0).timeout; await foto("f2", 20)
+	var bebe: Dictionary = j.gente.values().filter(func(g): return g.fase == "bebe")[0]; var itens := []; for p in j.partes: p.na_pessoa(bebe, itens)
+	var nomes: Array = itens.map(func(i): return i.nome); ok("menu do bebê", "Dar comida" in nomes and "Comemorar aniversário" in nomes and not "Pedir desculpas" in nomes and not "Fofocar da vizinhança" in nomes); print("MEDE menu ", nomes)
+	j.rede.enviar({"t": "acao", "tipo": "social", "acao": "ninar", "alvo": bebe.id}); ok("ninando", await ate(func(): return meu().pose == "conversar", 10)); await foto("f3", 10)
+	await apertar("Idades"); await foto("f4", 10); await apertar("Lento"); ok("ritmo lento", await ate(func(): return j.eu.sis.idade.ritmo == "lento", 5))
+	for f in ["crianca", "adolescente", "jovem"]:
+		j.rede.enviar({"t": "aniversario", "id": bebe.id}); ok("virou " + f, await ate(func(): return bebe.fase == f and bebe.no.fase == f, 5)); await get_tree().create_timer(0.35).timeout; await foto("f5" + f, 2)

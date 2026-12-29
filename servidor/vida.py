@@ -5,6 +5,7 @@ import random
 from .carreira import Carreira, ficha_trabalho
 from .mundo import CAT, HABS, NECS, Erro
 from .sistemas.familia import MAX_CASA
+from .sistemas.idade import APRENDE, MENORES, sabe
 from .transito import Transito
 
 VELOCIDADE = 2.4               # quadrados por segundo
@@ -106,6 +107,7 @@ class Vida(Transito, Carreira):
             w.tarefas[tipo].pode(m, Tarefa(0, tipo, acao, alvo, destino, sozinho))
         else:
             raise Erro("Pedido inválido.")
+        w.permite(m, tipo, acao, alvo)
         if not sozinho:
             for t in [t for t in m.fila if t.sozinho]:
                 self.cancelar(m, t.id)
@@ -114,7 +116,10 @@ class Vida(Transito, Carreira):
                     self.cancelar(m, t.id)
         self.seq += 1
         ficha = w.tarefas[tipo].tarefas[tipo] if tipo in w.tarefas else None
-        m.fila.append(Tarefa(self.seq, tipo, acao, alvo, destino, sozinho, ficha))
+        t = Tarefa(self.seq, tipo, acao, alvo, destino, sozinho, ficha)
+        if m.fase in MENORES:
+            t.viagem = False                             # não dirige: vai a pé
+        m.fila.append(t)
         m.ocioso = 0.0
 
     def _pode_usar(self, m, o, acao):
@@ -238,8 +243,9 @@ class Vida(Transito, Carreira):
         dia = int(w.minuto // 1440)
         if not m.npc and m.dia_planos != dia:
             m.dia_planos = dia
+            op = [p for p in PLANOS if m.fase != "bebe" and (p[0] in CAT["sociais"] or sabe(m.fase, p[0]))]
             m.planos = [{"acao": a, "meta": q, "feito": 0, "premio": 25 + 10 * q}
-                        for a, q in self.sorte.sample(PLANOS, 3)]
+                        for a, q in self.sorte.sample(op, min(3, len(op)))]
             self._missao(m)
         self.passo_trabalho(m, minutos)
         if m.nec["energia"] <= 0 and not dormindo and not m.carro:
@@ -408,7 +414,7 @@ class Vida(Transito, Carreira):
 
     def _aprender(self, m, h, minutos):
         antes = nivel(m.hab[h])
-        v = 0.013 * minutos / (1 + 0.45 * m.hab[h]) * (0.5 + m.humor() / 100)
+        v = 0.013 * minutos / (1 + 0.45 * m.hab[h]) * (0.5 + m.humor() / 100) * APRENDE.get(m.fase, 1)
         if (h in ("arte", "musica") and "criativo" in m.tracos) or (h == "jardim" and "maoverde" in m.tracos):
             v *= 1.5
         m.hab[h] = min(10.0, m.hab[h] + v)
@@ -494,7 +500,7 @@ class Vida(Transito, Carreira):
         q = min(minutos, t.resta)
         t.resta -= q
         self._nec(m, c["nec"], q / c["dur"])
-        self._nec(alvo, c["nec"], 0.7 * q / c["dur"])
+        self._nec(alvo, c.get("nec_alvo", c["nec"]), (1 if "nec_alvo" in c else 0.7) * q / c["dur"])
         if t.resta > 1e-6:
             return
         v = c["rel"]
@@ -600,11 +606,16 @@ class Vida(Transito, Carreira):
                     valor += 2200
                 valor -= (14 if m.npc else 45) * math.hypot(o.x - m.x, o.z - m.z)
                 opcoes.append((valor * self.sorte.uniform(0.6, 1.1), "obj", a, o.id))
+        if m.solto and m.fase not in ("bebe", "crianca"):    # quem é mais velho cuida dos bebês da casa
+            for p in w.familia(m):
+                if p.fase == "bebe" and p.online and p.pose != "deitar" and not p.carro:
+                    opcoes += [(1e5 * (100 - p.nec[n]), "social", a, p.id) for a, c in CAT["sociais"].items()
+                               if "bebe" in c.get("so_fase", ()) for n in c["nec_alvo"] if p.nec[n] < 50]
         for p in w.moradores.values():
             if p is not m and p.online and p.pose != "deitar" and not p.carro and math.hypot(p.x - m.x, p.z - m.z) < 25:
                 r = w.relacao(m.id, p.id)
                 a = self.sorte.choice([k for k, c in CAT["sociais"].items() if r >= c["min"] and c["rel"] > 0
-                                       and not c.get("pede") and not c.get("custo") and r <= c.get("max", 100)])
+                                       and not c.get("pede") and not c.get("custo") and not c.get("so_fase") and r <= c.get("max", 100)])
                 valor = self._valor(m, CAT["sociais"][a]["nec"]) + (3000 if m.npc else 0)
                 opcoes.append((valor * self.sorte.uniform(0.6, 1.1), "social", a, p.id))
         opcoes.sort(key=lambda t: -t[0])
