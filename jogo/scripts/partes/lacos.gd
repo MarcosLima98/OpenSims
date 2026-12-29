@@ -6,7 +6,7 @@ const ESTADOS := {"namoro": "Namorando", "noivado": "Noivado com", "casamento": 
 
 func _init() -> void: aba = "Laços"; sistema = "lacos"; ordem = 22
 func _meus() -> Dictionary: var s: Variant = eu.get("sis", {}).get(sistema); return s if s else {"arvore": [], "par": null, "outros": {}, "sair": false, "amor": {}}
-func chave() -> Variant: return [_meus(), gente.size(), voce]
+func chave() -> Variant: return [_meus(), jogo.parte("filhos").meus(), gente.size(), voce]
 
 ## O que alguém é da pessoa no controle, ou "".
 func laco(id: int) -> String:
@@ -20,12 +20,14 @@ func painel(p: VBoxContainer) -> void:
 	else: par(p, "Sem compromisso", "")
 	var amor: Array = s.amor.keys(); amor.sort_custom(func(a, b): return s.amor[a] > s.amor[b])
 	for k in amor.slice(0, 4): var h = ui.hor(10); p.add_child(h); var r = ui.rot(_nome(int(k)), 14); r.custom_minimum_size.x = 130; r.clip_text = true; h.add_child(r); h.add_child(ui.barra(s.amor[k], Tela.BARRO)); h.add_child(ui.rot("romance %d" % s.amor[k], 13, Tela.SUAVE))
+	jogo.parte("filhos").no_painel(p)
 	var fam: Array = s.arvore.filter(func(q): return int(q.id) != voce and q.e)
 	p.add_child(ui.rot("Família", 15, Tela.TINTA, true))
 	if not fam: p.add_child(ui.corrido("Ninguém ainda. Use + para trazer um parente, ou clique em alguém da casa para dizer o que essa pessoa é.", 350, 13))
 	for q in fam.slice(0, 8): par(p, q.nome, q.e)
 	for k in s.outros: par(p, _nome(int(k)), s.outros[k])
 	var f = ui.flui(5); p.add_child(f); f.add_child(ui.ficha("Ver árvore genealógica", false, abrir_arvore, "", 13))
+	if jogo.parte("filhos").meus().adota: f.add_child(ui.ficha("Adotar", false, jogo.parte("filhos").pedir_adocao, "Conheça crianças que esperam uma família", 13))
 	if s.sair: f.add_child(ui.ficha("Sair desta casa", false, func(): ui.confirmar("Mudança", "Sua família vai para uma casa vaga e leva a parte dela do dinheiro. Móveis e carros ficam.", "Mudar", func(): enviar({"t": "sair_de_casa"})), "", 13))
 
 func _nome(id: int) -> String:
@@ -40,6 +42,7 @@ func romance(g: Dictionary, c: Dictionary) -> Variant:
 	var meu_par: int = int(s.par[0]) if s.par else 0; var estado: String = s.par[1] if meu_par == g.id else ""
 	if not laco(g.id) in ["", "ex"] and not estado: return null
 	if not estado in r.estado or (not estado and meu_par): return null
+	if c.get("bebe") and not jogo.parte("filhos").pode_ter(g): return null
 	return "romance %d" % r.min if s.amor.get(str(g.id), 0) < r.get("min", 0) else ""
 
 func na_pessoa(g: Dictionary, l: Array) -> void:

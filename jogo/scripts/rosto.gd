@@ -12,13 +12,19 @@ const FEICOES := ["nariz_largo", "nariz_grande", "nariz_arrebitado", "boca_larga
 static var _feitos := {}
 
 ## O mesmo número dá sempre o mesmo rosto, em qualquer computador e em qualquer idade.
-static func feicoes(malhas: Dictionary, semente: int) -> void:
-	var r := RandomNumberGenerator.new(); r.seed = semente * 7919 + 17
-	for f: String in FEICOES:
-		var v := clampf(r.randfn(0.0, 0.5), -0.35 if f in ["queixo_longo", "nariz_grande"] else -0.8, 0.8)
+## Quem nasceu na cidade traz genes: para cada feição, o número da pessoa de quem ela veio.
+static func feicoes(malhas: Dictionary, semente: int, genes := []) -> void:
+	var valores := _sorteio(semente)
+	if genes.size() == FEICOES.size(): for k in genes.size(): valores[k] = _sorteio(int(genes[k]))[k]
+	for q in FEICOES.size():
+		var f: String = FEICOES[q]; var v: float = valores[q]
 		for n: String in PARTES:
 			if not malhas.has(n): continue
 			var i: MeshInstance3D = malhas[n]; var k := i.find_blend_shape_by_name(f); if k >= 0: i.set_blend_shape_value(k, v)
+
+static func _sorteio(semente: int) -> Array:
+	var r := RandomNumberGenerator.new(); r.seed = semente * 7919 + 17
+	return FEICOES.map(func(f): return clampf(r.randfn(0.0, 0.5), -0.35 if f in ["queixo_longo", "nariz_grande"] else -0.8, 0.8))
 
 ## Pontos de referência do rosto, medidos em raios do olho a partir da altura dos olhos.
 static func _pontos(m: Mesh, centros: Array) -> Dictionary:

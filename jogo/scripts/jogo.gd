@@ -241,6 +241,7 @@ func _lote(d: Dictionary) -> void: lotes[int(d.id)] = d; cidade.lote(d)
 func _morador(d: Dictionary) -> void:
 	if gente.has(d.id):
 		var g: Dictionary = gente[d.id]; g.casa = d.casa
+		if g.nome != d.nome: g.nome = d.nome; g.no.nome = d.nome; g.rotulo.text = d.nome
 		if g.fase != d.fase: g.fase = d.fase; g.no.fase = d.fase; g.no.vestir(g.no.ap); _altura_etiqueta(g); parte("idade").cresceu(g)
 		return
 	var n = Morador.new(); n.id = d.id; n.nome = d.nome; n.npc = d.npc; n.fase = d.fase; n.tracos = d.get("tracos", []); add_child(n); n.vestir(d.ap); gente[d.id] = {"id": d.id, "fase": d.fase, "nome": d.nome, "npc": d.npc, "casa": d.casa, "dono": int(d.get("dono", 0)), "ap": d.ap, "no": n}; _etiqueta(gente[d.id])

@@ -115,6 +115,17 @@ Parentesco, namoro, casamento e separação ficam em `servidor/sistemas/lacos.py
 - Cada pessoa tem um compromisso por vez. Interação romântica com a pessoa de outro jogador sempre pede licença.
 - Um sistema pode reagir ao fim de uma interação com `fez` e sugerir o que alguém sozinho quer fazer com `vontades`.
 
+## Filhos
+
+Gravidez, nascimento, adoção, herança e criação ficam em `servidor/sistemas/filhos.py` e `jogo/scripts/partes/filhos.gd`.
+
+- `ter_bebe` só vale entre adultos em um compromisso. Quem espera é a pessoa de corpo feminino ou, se forem duas, quem pediu. Casais sem corpo feminino e idosos adotam.
+- A gravidez dura `DURA` dias da cidade, e a vaga do bebê na casa já fica guardada. Se a família não está na cidade, o nascimento espera.
+- `herdar` monta a aparência e o jeito. Em `genes`, a aparência guarda, para cada feição de `Rosto.FEICOES`, o número da pessoa de quem ela veio, e por isso netos podem puxar os avós. Mudou a quantidade ou a ordem de `Rosto.FEICOES`? Mude também `FEICOES` em `mundo.py` e pense nas cidades salvas.
+- `cuidado` vai de 0 a 1, segue o humor da criança e sobe com o carinho dos mais velhos (`CARINHO`). Ao passar de fase, quem foi bem cuidado melhora no que mais praticou.
+- A barriga é feita em `barriga.gd`, empurrando a malha do corpo e da roupa. `Morador.barriga` vai de 0 a 3; para mudar, vista a pessoa de novo.
+- Um sistema pode reagir a uma mudança de fase com `cresceu`.
+
 ## A cidade salva
 
 Cada sistema grava a sua parte, com a sua `versao`. Mudou o formato? Aumente a `versao` e faça `abrir` aceitar também a antiga. Lotes, objetos, moradores e carros têm versões próprias em `FORMATOS`, com a conversão em `CONVERSORES`.

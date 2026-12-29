@@ -84,6 +84,8 @@ class Idade(Sistema):
         m.nec["lazer"] = min(100.0, m.nec["lazer"] + 30)
         m.dia_planos = -1                     # planos novos, que cabem na idade nova
         self.v.balao(m, "🎂")
+        for s in self.w.sistemas.values():
+            s.cresceu(m)
         self.v.avisar(m, f"Feliz aniversário! Nova fase da vida: {FASES[m.fase][0].lower()}.")
         self.v.eventos.append((None, ["mor", m.publico()]))
 

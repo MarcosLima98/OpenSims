@@ -11,6 +11,7 @@ var de := Vector3.ZERO; var para = Vector3.ZERO; var rde = 0.0; var rpara = 0.0;
 var pisca := 2.0; var tempo = randf() * 9; var humor = 75.0; var objetos_mao = {}
 
 var fase := "jovem"           # idade; muda o corpo, a pele e a cor do cabelo
+var barriga := 0              # gravidez: de 0 a 3
 var escala := 1.0             # altura do quadril em relação à de um adulto
 var andar := 0                 # em que andar está; 0 é o térreo
 
@@ -45,8 +46,8 @@ func vestir(a: Dictionary) -> void:
 		var n = String(i.name)
 		if not n in mostra: i.queue_free(); continue
 		malhas[n] = i; i.material_override = _material(n.get_slice("_", 0), b, r)
-	Rosto.ajustar(malhas, corpo.scene_file_path); Rosto.feicoes(malhas, int(ap.get("rosto", String(nome).hash() % 10000)))
-	vida.molde = Volume.medir("%s %d" % [corpo.scene_file_path, r], esq, malhas)
+	Rosto.ajustar(malhas, corpo.scene_file_path); Rosto.feicoes(malhas, int(ap.get("rosto", String(nome).hash() % 10000)), ap.get("genes", [])); Barriga.por(malhas, esq, corpo.scene_file_path, barriga)
+	vida.molde = Volume.medir("%s %d %d" % [corpo.scene_file_path, r, barriga], esq, malhas)
 	_acessorio()
 	for n in ["Interact", "Farm_Harvest", "Punch_Jab"]: anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	tocar("Idle", 0.0)
