@@ -7,7 +7,7 @@ var dirigindo := false; var mandado = 0.0; var enviou = false; var qualidade = 1
 const PORTA := 8420; const PORTA_VISITA := 8421
 
 func _ready() -> void:
-	raiz_py = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
+	raiz_py = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); _preparar_python(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
 	add_child(cam); cam.fov = 38; cam.near = 0.12; cam.far = 700; _luz(); _sons(); add_child(rede); add_child(ui); obra.jogo = self; obra.ui = ui; add_child(obra); _aro(); _qualidade()
 	rede.chegou.connect(_chegou); rede.catalogo.connect(_catalogo); rede.caiu.connect(_caiu); ui.quer.connect(_quer); ui.escolheu.connect(func(a): if a.has("faz"): a.faz.call(); som("clique"))
 	get_tree().auto_accept_quit = false; _cena_inicial(); ui.inicio()
@@ -50,8 +50,24 @@ func _misturar(dt: float) -> void:
 	vai.call("motor", 0.3 + v * 0.03 if c else 0.0); tocadores.motor.pitch_scale = 0.75 + v * 0.13
 
 # ---------- servidor ----------
-func _python(args: PackedStringArray) -> int: return OS.create_process("/usr/bin/env", PackedStringArray(["-C", raiz_py, "python3"]) + args)
-func _saida(args: PackedStringArray) -> Array: var o = []; var c = OS.execute("/usr/bin/env", PackedStringArray(["-C", raiz_py, "python3"]) + args, o, true); return [c, str(o[0]).strip_edges() if o else ""]
+var no_windows := OS.get_name() == "Windows"; var programa_py := "/usr/bin/env"; var inicio_py := PackedStringArray(); var aviso_parar := ""
+
+## No Linux, o env entra na pasta do projeto e chama o python3. No Windows não há env: o Python é procurado, e a pasta vai por PYTHONPATH.
+func _preparar_python() -> void:
+	if not no_windows: inicio_py = PackedStringArray(["-C", raiz_py, "python3"]); return
+	programa_py = _achar_python(); OS.set_environment("PYTHONPATH", raiz_py); OS.set_environment("PYTHONUTF8", "1")
+
+func _achar_python() -> String:
+	if OS.has_environment("OPENSIM_PYTHON"): return OS.get_environment("OPENSIM_PYTHON")
+	var melhor := ""; var versao := 10
+	for base: String in [OS.get_environment("LOCALAPPDATA").path_join("Programs/Python"), OS.get_environment("ProgramFiles")]:
+		for d in DirAccess.get_directories_at(base):
+			var v := d.trim_prefix("Python3").get_slice("-", 0).to_int() if d.begins_with("Python3") else 0; var exe := base.path_join(d).path_join("python.exe")
+			if v > versao and FileAccess.file_exists(exe): melhor = exe; versao = v
+	return melhor if melhor else "python.exe"
+
+func _python(args: PackedStringArray) -> int: return OS.create_process(programa_py, inicio_py + args)
+func _saida(args: PackedStringArray) -> Array: var o = []; var c = OS.execute(programa_py, inicio_py + args, o, true); return [c, str(o[0]).strip_edges() if o else ""]
 func _mundo() -> String: return OS.get_environment("OPENSIM_MUNDO") if OS.has_environment("OPENSIM_MUNDO") else raiz_py.path_join("dados/mundo.json")
 func _porta() -> int: return int(OS.get_environment("OPENSIM_PORTA")) if OS.has_environment("OPENSIM_PORTA") else PORTA
 
@@ -60,13 +76,16 @@ func _porta_em_uso(p: int) -> bool: var t = TCPServer.new(); var e = t.listen(p,
 func _abrir(rede_: bool) -> void:
 	if _porta_em_uso(_porta()): return ui.inicio("A cidade já está aberta em outro lugar deste computador. Feche a outra e tente de novo.")
 	saindo = false; lugar = "local"; var a = PackedStringArray(["-m", "servidor", "--porta", str(_porta()), "--mundo", _mundo(), "--pai", str(OS.get_process_id())]); if rede_: a.append("--rede")
-	proc = _python(a); rede.abrir("http://127.0.0.1:%d" % _porta()); aberta_para_amigos = rede_
+	if no_windows: aviso_parar = OS.get_user_data_dir().path_join("parar-%d" % OS.get_process_id()); DirAccess.remove_absolute(aviso_parar); a.append_array(["--parar", aviso_parar])
+	proc = _python(a)
+	if proc <= 0: proc = 0; aviso_parar = ""; return ui.inicio("Não encontrei o Python. Instale o 3.11 ou mais novo e tente de novo.")
+	rede.abrir("http://127.0.0.1:%d" % _porta()); aberta_para_amigos = rede_
 var aberta_para_amigos := false
 
 func _visitar(t: String) -> void:
 	var r = _saida(["-c", "import sys; from opensim import ler_endereco; print(ler_endereco(sys.argv[1]) or '')", t]); if r[0] != 0 or r[1] == "": return ui.inicio("Digite o endereço que seu amigo passou.")
 	if _porta_em_uso(PORTA_VISITA): return ui.inicio("Você já está visitando uma cidade em outra janela.")
-	saindo = false; lugar = r[1].get_slice("://", 1); aberta_para_amigos = false; saida_visita = OS.execute_with_pipe("/usr/bin/env", ["-C", raiz_py, "python3", "-m", "servidor.visita", r[1], "--porta", str(PORTA_VISITA), "--pai", str(OS.get_process_id())], false); proc = saida_visita.get("pid", 0); esperando_visita = true
+	saindo = false; lugar = r[1].get_slice("://", 1); aberta_para_amigos = false; saida_visita = OS.execute_with_pipe(programa_py, inicio_py + PackedStringArray(["-m", "servidor.visita", r[1], "--porta", str(PORTA_VISITA), "--pai", str(OS.get_process_id())]), false); proc = saida_visita.get("pid", 0); esperando_visita = true
 var esperando_visita := false; var linha_visita = ""
 
 func _ouvir_visita() -> void:
@@ -75,7 +94,16 @@ func _ouvir_visita() -> void:
 	elif "\n" in linha_visita and linha_visita.begins_with("ERRO"): var m = linha_visita.substr(5).strip_edges(); esperando_visita = false; linha_visita = ""; proc = 0; ui.inicio(m)
 	elif not OS.is_process_running(proc): esperando_visita = false; linha_visita = ""; proc = 0; ui.inicio("Não consegui abrir a visita.")
 
-func _parar_servidor() -> void: if proc: OS.execute("kill", ["-TERM", str(proc)]); proc = 0
+func _parar_servidor() -> void:
+	if not proc: return
+	if not no_windows: OS.execute("kill", ["-TERM", str(proc)])
+	elif aviso_parar == "": OS.kill(proc)                       # a visita não tem nada para gravar
+	else:                                                       # sem sinais no Windows: um arquivo pede para gravar e sair
+		var f := FileAccess.open(aviso_parar, FileAccess.WRITE); if f: f.close()
+		var t := Time.get_ticks_msec()
+		while OS.is_process_running(proc) and Time.get_ticks_msec() - t < 5000: OS.delay_msec(50)
+		DirAccess.remove_absolute(aviso_parar); aviso_parar = ""
+	proc = 0
 
 func _catalogo(c: Dictionary) -> void:
 	if int(c.get("protocolo", 0)) != 2: _voltar("Essa cidade usa outra versão do jogo."); return
@@ -218,7 +246,7 @@ func _quer(q: String, v: Variant) -> void:
 		"abastecer": var c = meu_carro(); if c: rede.enviar({"t": "carro", "op": "abastecer", "id": c.id})
 		"mods": _mods()
 		"ligar_mod": _saida(["-m", "servidor.mods", "--ligar", v[0], "1" if v[1] else "0"]); _mods()
-		"pasta_mods": var p = OS.get_environment("HOME").path_join(".local/share/opensim/mods"); DirAccess.make_dir_recursive_absolute(p); OS.shell_open(p)
+		"pasta_mods": var p = OS.get_environment("USERPROFILE" if no_windows else "HOME").path_join(".local/share/opensim/mods"); DirAccess.make_dir_recursive_absolute(p); OS.shell_open(p)
 		"instalar_mod": DisplayServer.file_dialog_show("Escolha o .zip do mod", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, PackedStringArray(["*.zip"]), func(ok: bool, arqs: PackedStringArray, _f: int): if ok and arqs: var r = _saida(["-m", "servidor.mods", "--instalar", arqs[0]]); _mods(r[1]))
 func _mods(aviso := "") -> void: var l: Variant = JSON.parse_string(_saida(["-m", "servidor.mods", "--listar"])[1]); ui.janela_mods(l if l is Array else [], aviso)
 

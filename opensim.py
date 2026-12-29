@@ -8,6 +8,7 @@ python3 opensim.py --mod ARQUIVO.zip  instala um mod
 """
 import argparse
 import asyncio
+import errno
 import os
 import re
 import socket
@@ -351,7 +352,7 @@ def criar_app(op):
                 self.cidade = None
                 self.inicio(str(e) if isinstance(e, Recusada) else
                             "A cidade já está aberta em outro lugar deste computador. Feche a outra e tente de novo."
-                            if isinstance(e, OSError) and e.errno == 98 else f"Não consegui abrir a cidade: {e}")
+                            if isinstance(e, OSError) and e.errno == errno.EADDRINUSE else f"Não consegui abrir a cidade: {e}")
 
         def visitar(self):
             end = ler_endereco(self.campo.get_text())

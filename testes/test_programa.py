@@ -1,5 +1,10 @@
+import asyncio
+import errno
 import json
+import os
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -8,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from servidor import fichas
+from servidor.servir import vigiar
 from opensim import Cidade, ler_endereco, trazer_dados
 
 
@@ -49,22 +55,45 @@ class TestPrograma(unittest.TestCase):
             with sqlite3.connect(Path(d) / "localstorage" / "http_localhost_8420.localstorage") as c:
                 c.execute("create table ItemTable (key text, value blob)")
                 c.execute("insert into ItemTable values (?, ?)", ("opensim.ficha", "segredo".encode("utf-16-le")))
+            c.close()
             self.assertEqual(fichas.buscar("local"), "segredo")
             fichas.guardar("amigo:8420", "outra")
             self.assertEqual((fichas.buscar("local"), fichas.buscar("amigo:8420")), ("segredo", "outra"))
-            self.assertEqual((Path(d) / "fichas.json").stat().st_mode & 0o77, 0)
+            if os.name != "nt":                        # o Windows não usa essas permissões
+                self.assertEqual((Path(d) / "fichas.json").stat().st_mode & 0o77, 0)
 
     def test_porta_ocupada_avisa(self):
         with tempfile.TemporaryDirectory() as d:
             pronto, falhou, erros = threading.Event(), threading.Event(), []
-            a, b = Cidade(False, 8438, Path(d) / "a.json"), Cidade(False, 8438, Path(d) / "b.json")
-            a.ligar(pronto.set, erros.append)
-            pronto.wait(5)
-            b.ligar(lambda: None, lambda e: (erros.append(e), falhou.set()))
-            self.assertTrue(falhou.wait(5))
-            self.assertEqual(erros[0].errno, 98)
-            a.desligar()
-            b.desligar()
+            a, b = Cidade(True, 8438, Path(d) / "a.json"), Cidade(False, 8438, Path(d) / "b.json")
+            try:
+                a.ligar(pronto.set, erros.append)
+                self.assertTrue(pronto.wait(15), erros)
+                b.ligar(lambda: None, lambda e: (erros.append(e), falhou.set()))
+                self.assertTrue(falhou.wait(15))
+                self.assertEqual(erros[0].errno, errno.EADDRINUSE)
+            finally:                                   # um servidor esquecido impediria o teste de terminar
+                a.desligar()
+                b.desligar()
+
+    def test_servidor_termina_com_o_pai_ou_com_o_aviso(self):
+        async def espera(pai, parar, provocar):
+            fim = asyncio.Event()
+            v = asyncio.create_task(vigiar(pai, fim, parar))
+            await asyncio.sleep(1.2)
+            self.assertFalse(fim.is_set())
+            provocar()
+            await asyncio.wait_for(fim.wait(), 5)
+            await v
+        p = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+        try:
+            asyncio.run(espera(p.pid, "", lambda: (p.kill(), p.wait())))
+        finally:
+            p.kill()
+            p.communicate()
+        with tempfile.TemporaryDirectory() as d:
+            aviso = Path(d) / "parar"
+            asyncio.run(espera(0, str(aviso), aviso.touch))
 
 
 if __name__ == "__main__":
