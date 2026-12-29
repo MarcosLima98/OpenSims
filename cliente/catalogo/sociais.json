@@ -11,6 +11,10 @@
   "convidar_morar":{"nome":"Convidar para morar junto","icone":"🏡","dur":6,"rel":10,"pede":true,"so_jogador":true,"nec":{"companhia":10},"min":15},
   "caso":{"nome":"Contar um causo","icone":"📜","dur":16,"rel":8,"falha":0.15,"hab":"prosa","nec":{"companhia":14,"lazer":12},"min":5},
   "conselho":{"nome":"Pedir um conselho","icone":"🫱","dur":12,"rel":7,"nec":{"companhia":16},"min":25},
-  "desculpar":{"nome":"Pedir desculpas","icone":"🕊️","dur":8,"rel":12,"max":0,"nec":{"companhia":6},"min":-100}
+  "desculpar":{"nome":"Pedir desculpas","icone":"🕊️","dur":8,"rel":12,"max":0,"nec":{"companhia":6},"min":-100},
+  "dar_comida":{"nome":"Dar comida","icone":"🍼","dur":10,"rel":4,"so_fase":["bebe"],"nec":{"companhia":4},"nec_alvo":{"fome":60},"min":-100},
+  "dar_banho":{"nome":"Dar banho","icone":"🛁","dur":12,"rel":3,"so_fase":["bebe"],"nec":{"companhia":4},"nec_alvo":{"higiene":80},"min":-100},
+  "ninar":{"nome":"Ninar","icone":"🌙","dur":20,"rel":4,"so_fase":["bebe"],"nec":{"companhia":6},"nec_alvo":{"energia":60},"min":-100},
+  "brincar":{"nome":"Brincar de esconde-esconde","icone":"🙈","dur":14,"rel":6,"so_fase":["bebe"],"nec":{"companhia":10,"lazer":10},"nec_alvo":{"lazer":45,"companhia":30},"min":-100}
  }
 }

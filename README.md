@@ -85,7 +85,7 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 ### 1. Base firme
 
 - [ ] Multiplayer testado entre computadores e redes diferentes, com reconexão automática
-- [ ] Pacotes prontos para baixar no Linux e no Windows, sem instalar o Godot à parte
+- [x] Pacotes prontos para baixar no Linux e no Windows, sem instalar o Godot à parte
 - [ ] Testes automáticos a cada contribuição
 - [ ] Recuperar o personagem ao trocar de computador, várias cidades salvas e cópias de segurança
 - [ ] Expulsar, silenciar e bloquear jogadores, e senha para entrar na cidade
@@ -94,7 +94,7 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 
 ### 2. Vida e família
 
-- [ ] Fases da vida, de bebê a idoso, com envelhecimento ajustável
+- [x] Fases da vida, de bebê a idoso, com envelhecimento ajustável
 - [ ] Famílias, parentesco, árvore genealógica, namoro, casamento e separação
 - [ ] Gravidez, adoção, genética e criação dos filhos
 - [x] Controlar todos os moradores da casa
@@ -170,6 +170,14 @@ Testes das regras, só com Python:
 ```bash
 python3 -m unittest testes.test_jogo testes.test_cidade_viva testes.test_mods testes.test_programa
 ```
+
+Para montar o pacote de Linux, com o jogo, o servidor e o Python em uma pasta só:
+
+```bash
+python3 pipeline/pacote_linux.py
+```
+
+Na primeira vez, ele baixa uns 62 MB. O resultado é `pacotes/OpenSim-linux-x86_64.tar.xz`: quem recebe extrai e abre o `OpenSim`, sem instalar nada. A cidade do pacote fica em `~/.local/share/opensim/mundo.json`, separada da que está em `dados`.
 
 O passo a passo está em [CONTRIBUTING.md](CONTRIBUTING.md), e as decisões técnicas, em [docs/projeto.md](docs/projeto.md).
 

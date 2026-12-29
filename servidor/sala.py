@@ -140,6 +140,8 @@ class Sala:
         t, v, w = p.get("t"), self.v, self.w
         if t == "ping":
             return
+        if t in ("construir", "carro", "emprego") or isinstance(t, str) and t in w.pedidos:
+            w.permite(m, t)
         if t == "acao":
             tipo = p.get("tipo")
             if tipo not in ("obj", "social"):

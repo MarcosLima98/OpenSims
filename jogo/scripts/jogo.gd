@@ -8,6 +8,7 @@ var partes: Array[Parte] = []; var ficha := ""; var vez := ""; var caido := fals
 const PORTA := 8420; const PORTA_VISITA := 8421
 
 func _ready() -> void:
+	if no_pacote: OS.set_environment("OPENSIM_PACOTE", "1")
 	raiz_py = _raiz(); _preparar_python(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
 	add_child(cam); cam.fov = 38; cam.near = 0.12; cam.far = 700; _luz(); _sons(); add_child(rede); partes = Parte.todas(); for p in partes: p.jogo = self; p.ui = ui; add_child(p)
 	ui.partes = partes; add_child(ui); obra.jogo = self; obra.ui = ui; add_child(obra); _aro(); _qualidade()
@@ -52,17 +53,26 @@ func _misturar(dt: float) -> void:
 	vai.call("motor", 0.3 + v * 0.03 if c else 0.0); tocadores.motor.pitch_scale = 0.75 + v * 0.13
 
 # ---------- servidor ----------
-var no_windows := OS.get_name() == "Windows"; var programa_py := "/usr/bin/env"; var inicio_py := PackedStringArray(); var aviso_parar := ""
+var no_windows := OS.get_name() == "Windows"; var no_pacote := OS.has_feature("template"); var programa_py := "/usr/bin/env"; var inicio_py := PackedStringArray(); var aviso_parar := ""
 
-## No pacote pronto, o servidor fica ao lado do programa. No projeto, fica ao lado da pasta jogo.
+## No pacote pronto, o servidor fica em recursos (Linux) ou ao lado do programa (Windows). No projeto, ao lado da pasta jogo.
 func _raiz() -> String:
-	var junto := OS.get_executable_path().get_base_dir(); if DirAccess.dir_exists_absolute(junto.path_join("servidor")): return junto
+	var aqui := OS.get_executable_path().get_base_dir()
+	for p in [aqui.path_join("recursos"), aqui]: if DirAccess.dir_exists_absolute(p.path_join("servidor")): return p
 	return ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 
+## No pacote de Linux, o Python vem junto, em recursos/python, e a pasta do jogo pode ser só de leitura.
 ## No Linux, o env entra na pasta do projeto e chama o python3. No Windows não há env: o Python é procurado, e a pasta vai por PYTHONPATH.
 func _preparar_python() -> void:
+	if no_pacote and not no_windows: programa_py = "/usr/bin/env"; inicio_py = PackedStringArray(["-C", raiz_py, raiz_py.path_join("python/bin/python3"), "-E", "-B"]); _achar_certificados(); return
 	if not no_windows: inicio_py = PackedStringArray(["-C", raiz_py, "python3"]); return
 	programa_py = _achar_python(); OS.set_environment("PYTHONPATH", raiz_py); OS.set_environment("PYTHONUTF8", "1")
+
+## O Python do pacote só procura os certificados onde o Debian e o Arch guardam. Sem eles, não dá para visitar uma cidade com HTTPS.
+func _achar_certificados() -> void:
+	if OS.has_environment("SSL_CERT_FILE"): return
+	for c in ["/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"]:
+		if FileAccess.file_exists(c): OS.set_environment("SSL_CERT_FILE", c); return
 
 func _achar_python() -> String:
 	if OS.has_environment("OPENSIM_PYTHON"): return OS.get_environment("OPENSIM_PYTHON")
@@ -76,7 +86,9 @@ func _achar_python() -> String:
 
 func _python(args: PackedStringArray) -> int: return OS.create_process(programa_py, inicio_py + args)
 func _saida(args: PackedStringArray) -> Array: var o = []; var c = OS.execute(programa_py, inicio_py + args, o, true); return [c, str(o[0]).strip_edges() if o else ""]
-func _mundo() -> String: return OS.get_environment("OPENSIM_MUNDO") if OS.has_environment("OPENSIM_MUNDO") else raiz_py.path_join("dados/mundo.json")
+func _mundo() -> String: return OS.get_environment("OPENSIM_MUNDO") if OS.has_environment("OPENSIM_MUNDO") else OS.get_data_dir().path_join("opensim/mundo.json") if no_pacote and not no_windows else raiz_py.path_join("dados/mundo.json")
+## A cidade do pacote é outra, então a ficha também: usar a mesma apagaria a do personagem de quem joga pela pasta do projeto.
+func _lugar_ficha() -> String: return "pacote" if no_pacote and lugar == "local" else lugar
 func _porta() -> int: return int(OS.get_environment("OPENSIM_PORTA")) if OS.has_environment("OPENSIM_PORTA") else PORTA
 
 func _porta_em_uso(p: int) -> bool: var t = TCPServer.new(); var e = t.listen(p, "127.0.0.1"); t.stop(); return e != OK
@@ -154,7 +166,7 @@ func _chegou(t: String, a: Array) -> void:
 	match t:
 		"aberto":
 			if na_cidade: rede.enviar({"t": "entrar", "token": ficha, "vez": vez}); return
-			var f: String = OS.get_environment("OPENSIM_FICHA") if OS.has_environment("OPENSIM_FICHA") else _saida(["-m", "servidor.fichas", lugar])[1]
+			var f: String = OS.get_environment("OPENSIM_FICHA") if OS.has_environment("OPENSIM_FICHA") else _saida(["-m", "servidor.fichas", _lugar_ficha()])[1]
 			if f and f != "nova": ficha = f; rede.enviar({"t": "entrar", "token": f})
 			else: _criar()
 		"sem_ficha":
@@ -193,7 +205,7 @@ func _criar() -> void:
 	cenario.get_children().filter(func(n): return n is Morador).map(func(n): n.visible = false); previa = Morador.new(); cenario.add_child(previa); previa.position = Vector3(1.0, 0.13, 2.9); previa.rotation.y = 0.3; previa.vestir(ap); foco = Vector3(-0.15, 1.0, 1.9); dist = 5.2; giro = 0.1; incl = 0.05; ui.criacao(ap); parte("conexao").criacao()
 
 func _entrou(d: Dictionary) -> void:
-	rede.dentro(); vez = str(d.get("vez", "")); ui.fechar_janela(); if d.get("token"): ficha = d.token; if not OS.has_environment("OPENSIM_FICHA"): _saida(["-m", "servidor.fichas", lugar, d.token])
+	rede.dentro(); vez = str(d.get("vez", "")); ui.fechar_janela(); if d.get("token"): ficha = d.token; if not OS.has_environment("OPENSIM_FICHA"): _saida(["-m", "servidor.fichas", _lugar_ficha(), d.token])
 	if cenario: cenario.queue_free(); cenario = null; previa = null
 	voce = d.voce; ui.voce = voce; minuto = d.minuto; var t0 := Time.get_ticks_msec(); for l in d.lotes: _lote(l)
 	print("MEDE lotes ms ", Time.get_ticks_msec() - t0); t0 = Time.get_ticks_msec()
@@ -233,11 +245,15 @@ func _trocar_aparencia() -> void: var ap: Dictionary = gente[voce].no.ap.duplica
 
 func _lote(d: Dictionary) -> void: lotes[int(d.id)] = d; cidade.lote(d)
 func _morador(d: Dictionary) -> void:
-	if gente.has(d.id): gente[d.id].casa = d.casa; return
-	var n = Morador.new(); n.id = d.id; n.nome = d.nome; n.npc = d.npc; add_child(n); n.vestir(d.ap); gente[d.id] = {"id": d.id, "nome": d.nome, "npc": d.npc, "casa": d.casa, "dono": int(d.get("dono", 0)), "ap": d.ap, "no": n}; _etiqueta(gente[d.id])
+	if gente.has(d.id):
+		var g: Dictionary = gente[d.id]; g.casa = d.casa
+		if g.fase != d.fase: g.fase = d.fase; g.no.fase = d.fase; g.no.vestir(g.no.ap); _altura_etiqueta(g); parte("idade").cresceu(g)
+		return
+	var n = Morador.new(); n.id = d.id; n.nome = d.nome; n.npc = d.npc; n.fase = d.fase; add_child(n); n.vestir(d.ap); gente[d.id] = {"id": d.id, "fase": d.fase, "nome": d.nome, "npc": d.npc, "casa": d.casa, "dono": int(d.get("dono", 0)), "ap": d.ap, "no": n}; _etiqueta(gente[d.id])
 func _etiqueta(g: Dictionary) -> void:
 	var l = Label3D.new(); l.text = g.nome; l.font = ui.forte; l.font_size = 40; l.outline_size = 12; l.outline_modulate = Color("b9553a") if g.id == voce else Color("22443c"); l.pixel_size = 0.0024; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.position.y = 2.05; l.render_priority = 5; l.outline_render_priority = 4; g.no.add_child(l); g["rotulo"] = l
-	var f = l.duplicate() as Label3D; f.text = ""; f.modulate = Color("22443c"); f.outline_modulate = Color("fbf5e8"); f.outline_size = 22; f.width = 700; f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; f.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; f.position.y = 2.2; g.no.add_child(f); g["fala"] = f; g["fala_t"] = 0.0
+	var f = l.duplicate() as Label3D; f.text = ""; f.modulate = Color("22443c"); f.outline_modulate = Color("fbf5e8"); f.outline_size = 22; f.width = 700; f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; f.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; f.position.y = 2.2; g.no.add_child(f); g["fala"] = f; g["fala_t"] = 0.0; _altura_etiqueta(g)
+func _altura_etiqueta(g: Dictionary) -> void: var t: float = 2.05 * minf(1.0, g.no.escala); g.rotulo.position.y = t; g.fala.position.y = t + 0.15
 func _balao_fala(id: int, t: String) -> void: if gente.has(id): gente[id].fala.text = t; gente[id].fala_t = 6.5
 
 func _carro(d: Dictionary) -> void:

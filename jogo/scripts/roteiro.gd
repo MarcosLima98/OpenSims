@@ -160,6 +160,7 @@ func curvas() -> void:
 ## Prova do pacote pronto: abre como quem clica, sem precisar de placa de vídeo.
 func pacote() -> void:
 	print("PYTHON ", j.programa_py, " RAIZ ", j.raiz_py); await get_tree().create_timer(1.0).timeout; j._quer("abrir", false); ok("abriu a cidade", await ate(func(): return j.rede.ligado and not j.cat.is_empty(), 60)); await get_tree().create_timer(2.0).timeout
+	var c: Dictionary = j.parte("cidades").pedir(["listar"]); ok("lista as cidades", c.get("ok") is Array and c.ok.size() == 1); ok("lê endereço de amigo", j._saida(["-c", "from opensim import ler_endereco; print(ler_endereco('10.0.0.5') or '')"])[1].contains("10.0.0.5"))
 	ok("achou as casas prontas", Planta.todas().size() >= 3); ok("achou as partes", j.partes.size() >= 8)
 func ui_fecha() -> void: j.ui.fechar_janela()
 func tecla_unica(k: Key) -> void: for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = ap; Input.parse_input_event(e)
@@ -242,3 +243,30 @@ func relevo() -> void:
 	j.rede.enviar({"t": "andar", "x": x + 4, "z": z + 12}); ok("desceu na baixada", await ate(func(): return meu().position.y < -0.9, 30)); await get_tree().create_timer(0.8).timeout; ver(x + 5, z + 12, 8, 0.6, gira, 0.0); await foto("v5", 8)
 	var P := Planta.casa(L); ok("a planta leva o terreno", P.relevo.size() == L.relevo.size() and Planta.girar(Planta.girar(P)).relevo.map(str).size() == P.relevo.size())
 	j.rede.enviar({"t": "colar", "x": 0, "z": 0, "limpar": true, "planta": {"paredes": P.paredes if l.norte else Planta.girar(Planta.girar(P)).paredes, "pisos": [], "objetos": []}}); ok("volta a ser plano", await ate(func(): return L.relevo.is_empty() and L.malha_relevo == null and not j.cidade.tem_relevo, 8)); await foto("v6", 8)
+
+## Fotos de todas as idades lado a lado, paradas, andando, sentadas e deitadas.
+func idades() -> void:
+	await entrar(); var c: Vector3 = meu().position; var ns := []; var n := 0
+	for q in [["bebe", 0], ["crianca", 0], ["crianca", 1], ["adolescente", 0], ["adolescente", 1], ["jovem", 0], ["adulto", 1], ["idoso", 0], ["idoso", 1]]:
+		var m := Morador.new(); j.add_child(m); m.fase = q[0]; m.vestir({"base": q[1], "corpo": 1, "cabelo": n % 8, "roupa": n % 6, "acess": 0, "pele": "#b98058", "corcabelo": "#4a2b1b", "corroupa": "#3f7467", "corbaixo": "#5f638f"}); m.position = c + Vector3((n - 4) * 0.85, 0, 0); ns.append(m); n += 1; print("MEDE ", q, " escala ", m.escala)
+	ver(c.x, c.z, 8.5, 0.1, 0.0, 0.9); await foto("i1", 30)
+	for p in [["andar", "i2"], ["sentar", "i3"], ["deitar", "i4"], ["conversar", "i5"]]:
+		for i in ns.size(): ns[i].posicao([0, c.x + (i - 4) * 0.85, 0.0 if p[0] in ["andar", "conversar"] else 0.5, c.z, 0.0, p[0], "", 0, 0, 0])
+		for k in 40:
+			for m in ns: m.passo(0.016, j.cidade.altura, false)
+			await get_tree().process_frame
+		await foto(p[1], 1)
+	ver(c.x - 2.5, c.z, 3.4, 0.05, 0.0, 0.9); await foto("i6", 4); ver(c.x + 2.8, c.z, 2.6, 0.05, 0.0, 1.35); await foto("i7", 4)
+
+## Traz um bebê, cuida dele, comemora aniversários e muda a velocidade do tempo.
+func fases() -> void:
+	await entrar(); var primeira: int = j.voce; ok("começa jovem", j.gente[primeira].fase == "jovem")
+	await apertar("+"); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Bento"; await apertar("Bebê"); ok("prévia virou bebê", j.previa.fase == "bebe" and j.previa.escala < 0.7); await foto("f1", 20)
+	for t in ["Criativo", "Puxa-assunto"]: await apertar(t)
+	await apertar("Trazer para casa"); ok("bebê chegou", await ate(func(): return j.gente.values().any(func(g): return g.fase == "bebe"), 8)); await get_tree().create_timer(1.0).timeout; await foto("f2", 20)
+	var bebe: Dictionary = j.gente.values().filter(func(g): return g.fase == "bebe")[0]; var itens := []; for p in j.partes: p.na_pessoa(bebe, itens)
+	var nomes: Array = itens.map(func(i): return i.nome); ok("menu do bebê", "Dar comida" in nomes and "Comemorar aniversário" in nomes and not "Pedir desculpas" in nomes and not "Fofocar da vizinhança" in nomes); print("MEDE menu ", nomes)
+	j.rede.enviar({"t": "acao", "tipo": "social", "acao": "ninar", "alvo": bebe.id}); ok("ninando", await ate(func(): return meu().pose == "conversar", 10)); await foto("f3", 10)
+	await apertar("Idades"); await foto("f4", 10); await apertar("Lento"); ok("ritmo lento", await ate(func(): return j.eu.sis.idade.ritmo == "lento", 5))
+	for f in ["crianca", "adolescente", "jovem"]:
+		j.rede.enviar({"t": "aniversario", "id": bebe.id}); ok("virou " + f, await ate(func(): return bebe.fase == f and bebe.no.fase == f, 5)); await get_tree().create_timer(0.35).timeout; await foto("f5" + f, 2)

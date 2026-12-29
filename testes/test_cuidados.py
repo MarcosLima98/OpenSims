@@ -258,6 +258,14 @@ class TestCuidados(unittest.TestCase):
         bia.nec["energia"] = 5.0
         self.assertIsNone(t.vontade(bia))
         bia.nec["energia"] = 90.0
+        bia.fase = "crianca"                                 # criança limpa, mas não conserta
+        self.assertEqual(t.vontade(bia), ("limpar", suja.id))
+        for ruim in ("colar", "desfazer", "faxina", "tecnico"):
+            with self.assertRaisesRegex(Erro, "mais velho"):
+                self.pede(ruim, bia)
+        bia.fase = "bebe"
+        self.assertIsNone(t.vontade(bia))
+        bia.fase = "jovem"
         for _ in range(3000):
             self.sala.passo(0.2)
             if ch.est["f"] != "quebrado" and not self.tem("sujeira"):

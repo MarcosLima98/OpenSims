@@ -95,6 +95,16 @@ Cada jogador tem um personagem com ficha e pode trazer outros para morar com ele
 - **Relevo:** `Lote.relevo` guarda a altura de cada canto de quadrado, em degraus de 25 cm. `relevo.py` faz a conta da encosta, e `conferir_relevo` recusa obra que deixe a casa, um móvel ou a calçada fora do plano. Árvores e arbustos (`"ladeira": true` no catálogo) acompanham o terreno. O servidor não usa a altura para mais nada: quem anda sobe e desce só no desenho, por `Lote.morro()`.
 - **No jogo:** cada andar fora do térreo é um `Lote` filho, com os dados já sem a soma. `jogo.andar_visto` diz qual aparece.
 
+## As fases da vida
+
+Cada morador tem uma `fase`: `bebe`, `crianca`, `adolescente`, `jovem`, `adulto` ou `idoso`. As regras estão em `servidor/sistemas/idade.py`: a duração em dias da cidade (`FASES`), a velocidade escolhida por jogador para a própria família (`RITMOS`) e o que cada idade pode fazer (`permite`). A última fase não termina, pois a morte é outra etapa.
+
+- Cidades de antes desta etapa abrem com todos jovens e o envelhecimento desligado. Os vizinhos não envelhecem.
+- Um sistema pode proibir algo a alguém com `permite(m, tipo, acao, alvo)`. `nasceu(m, dados)` avisa que uma pessoa está sendo criada.
+- Em `sociais.json`, `so_fase` diz com quem a interação vale, dentro da família, e `nec_alvo` diz o que a outra pessoa ganha.
+- `Morador.escala` compara o quadril com o de um adulto. Use para acertar alturas de assento, etiqueta e passo.
+- Os corpos das outras idades saem de `pipeline/corpos.py`, na tabela `IDADES`. Os três portes valem para jovem e adulto.
+
 ## A cidade salva
 
 Cada sistema grava a sua parte, com a sua `versao`. Mudou o formato? Aumente a `versao` e faça `abrir` aceitar também a antiga. Lotes, objetos, moradores e carros têm versões próprias em `FORMATOS`, com a conversão em `CONVERSORES`.

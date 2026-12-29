@@ -112,6 +112,7 @@ def montar(saida, godot, molde, zip_py):
     shutil.copy2(molde, p / "OpenSim.exe")
     for nome in PASTAS:
         shutil.copytree(RAIZ / nome, p / nome, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copy2(RAIZ / "opensim.py", p)
     if zip_py:
         por_python(zip_py, p / "python")
     shutil.copy2(RAIZ / "LICENSE", p / "LICENSE")

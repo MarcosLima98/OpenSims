@@ -19,7 +19,7 @@ from pathlib import Path
 GUARDAR = 12                                  # cópias automáticas de cada cidade; as feitas à mão não contam
 INTERVALO = 30 * 60                           # segundos entre cópias com a cidade aberta
 PRIMEIRA = "mundo"                            # a cidade que já existia antes de haver várias
-ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,60}")
+ID = re.compile(r"(?!fichas$)[a-z0-9][a-z0-9_-]{0,60}")   # no pacote de Linux, fichas.json fica na mesma pasta
 COPIA = re.compile(r"\d{8}-\d{6}(-\d+)?(-mao)?")
 
 
@@ -195,7 +195,8 @@ def apagar(pasta, i):
 
 def lugar(i):
     """Com que nome a ficha dessa cidade é guardada. A primeira usa o nome de sempre."""
-    return "local" if i == PRIMEIRA else "cidade:" + i
+    primeira = "pacote" if os.environ.get("OPENSIM_PACOTE") else "local"      # o mesmo que _lugar_ficha, em jogo.gd
+    return primeira if i == PRIMEIRA else "cidade:" + i
 
 
 def principal(a):

@@ -18,7 +18,7 @@ func _mao(g: Dictionary) -> int: return g.dono if g.dono else g.id
 
 func eu_mudou() -> void:
 	if not faixa: return
-	var f := _familia(); var chave_: Array = [f.gente.map(func(m): return [m.id, gente[int(m.id)].no.ap if gente.has(int(m.id)) else null]), f.cabe]
+	var f := _familia(); var chave_: Array = [f.gente.map(func(m): return [m.id, [gente[int(m.id)].no.ap, gente[int(m.id)].fase] if gente.has(int(m.id)) else null]), f.cabe]
 	if str(chave_) != str(visto): visto = chave_; _montar(f)
 	for m in f.gente: if retratos.has(int(m.id)): retratos[int(m.id)].mostrar(m, int(m.id) == voce)
 
@@ -47,7 +47,7 @@ func criar() -> void:
 	if criando or jogo.meu_carro(): if not criando: ui.aviso("Saia do carro primeiro."); return
 	criando = true; jogo.obra.fechar(); var ap := Interface.sortear(); var eu_no: Morador = gente[voce].no; var lado := Vector3(cos(eu_no.rotation.y), 0, -sin(eu_no.rotation.y)); var p := Morador.new(); jogo.add_child(p); jogo.previa = p
 	p.vestir(ap); p.position = eu_no.position + lado * 0.9; p.rotation.y = eu_no.rotation.y; jogo.reapresentar = true; jogo.seguir = false; jogo.por_fora = true; jogo.foco = p.position + Vector3(0, 1, 0); jogo.dist = 4.5; jogo.incl = 0.12; jogo.giro = eu_no.rotation.y - 0.1
-	ui.criacao(ap, "", {"titulo": "Quem vai morar com você?", "botao": "Trazer para casa", "t": "familiar", "cancelar": _fim})
+	ui.criacao(ap, "", {"titulo": "Quem vai morar com você?", "botao": "Trazer para casa", "t": "familiar", "fases": Criacao.NOMES.keys(), "cancelar": _fim})
 
 func _fim() -> void:
 	criando = false; if is_instance_valid(jogo.previa): jogo.previa.queue_free()
@@ -68,7 +68,7 @@ class Retrato extends Button:
 		foto.own_world_3d = true; foto.msaa_3d = Viewport.MSAA_4X; foto.render_target_update_mode = SubViewport.UPDATE_ALWAYS; c.add_child(foto)
 		var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color("cfdccf"); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color("f3ead8"); e.environment.ambient_light_energy = 0.8; e.environment.tonemap_mode = Environment.TONE_MAPPER_AGX; foto.add_child(e)
 		var l := DirectionalLight3D.new(); l.rotation_degrees = Vector3(-30, 35, 0); l.light_energy = 1.5; foto.add_child(l)
-		var p := Morador.new(); foto.add_child(p); p.vestir(g.no.ap); p.rotation.y = 0.25
+		var p := Morador.new(); p.fase = g.fase; foto.add_child(p); p.vestir(g.no.ap); p.rotation.y = 0.25
 		var cam := Camera3D.new(); foto.add_child(cam); cam.fov = 22; var cabeca: float = p.esq.get_bone_global_rest(p.esq.find_bone("Head")).origin.y + 0.07; cam.look_at_from_position(Vector3(0, cabeca + 0.03, 1.15), Vector3(0, cabeca, 0))
 		var nome := ui.rot(g.nome.get_slice(" ", 0), 13, Tela.TINTA, true); nome.position = Vector2(2, 75); nome.size = Vector2(80, 20); nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; nome.clip_text = true; add_child(nome)
 		set_meta("n", n); return self
