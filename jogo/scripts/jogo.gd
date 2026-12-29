@@ -57,9 +57,15 @@ var no_windows := OS.get_name() == "Windows"; var no_pacote := OS.has_feature("t
 ## No pacote de Linux, o Python vem junto, em recursos/python, e a pasta do jogo pode ser só de leitura.
 ## No Linux, o env entra na pasta do projeto e chama o python3. No Windows não há env: o Python é procurado, e a pasta vai por PYTHONPATH.
 func _preparar_python() -> void:
-	if no_pacote and not no_windows: programa_py = "/usr/bin/env"; inicio_py = PackedStringArray(["-C", raiz_py, raiz_py.path_join("python/bin/python3"), "-E", "-B"]); return
+	if no_pacote and not no_windows: programa_py = "/usr/bin/env"; inicio_py = PackedStringArray(["-C", raiz_py, raiz_py.path_join("python/bin/python3"), "-E", "-B"]); _achar_certificados(); return
 	if not no_windows: inicio_py = PackedStringArray(["-C", raiz_py, "python3"]); return
 	programa_py = _achar_python(); OS.set_environment("PYTHONPATH", raiz_py); OS.set_environment("PYTHONUTF8", "1")
+
+## O Python do pacote só procura os certificados onde o Debian e o Arch guardam. Sem eles, não dá para visitar uma cidade com HTTPS.
+func _achar_certificados() -> void:
+	if OS.has_environment("SSL_CERT_FILE"): return
+	for c in ["/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"]:
+		if FileAccess.file_exists(c): OS.set_environment("SSL_CERT_FILE", c); return
 
 func _achar_python() -> String:
 	if OS.has_environment("OPENSIM_PYTHON"): return OS.get_environment("OPENSIM_PYTHON")

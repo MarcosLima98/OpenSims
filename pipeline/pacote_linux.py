@@ -25,7 +25,7 @@ NOME = "OpenSim-linux-x86_64"
 GODOT = "4.8.stable"
 MODELOS = "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
 MODELO = "linux_release.x86_64"
-MODELO_SHA256 = ""
+MODELO_SHA256 = "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535"
 
 PYTHON = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
 PYTHON_SHA256 = "ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7"
@@ -224,8 +224,17 @@ def montar(godot, saida):
             i.uname = i.gname = ""
             return i
         arq, tmp = saida / f"{NOME}.tar.xz", Path(d) / "pacote"
-        with tarfile.open(tmp, "w:xz", preset=6) as t:
-            t.add(pasta, "OpenSim", filter=sem_dono)
+        if shutil.which("xz"):                           # usa vários núcleos, com limite de memória
+            xz = ["xz", "-6", "-T0", "--memlimit-compress=1GiB", "-c"]
+            with open(tmp, "wb") as f, subprocess.Popen(xz, stdin=subprocess.PIPE, stdout=f) as x:
+                with tarfile.open(fileobj=x.stdin, mode="w|") as t:
+                    t.add(pasta, "OpenSim", filter=sem_dono)
+                x.stdin.close()
+            if x.returncode:
+                sys.exit("O xz falhou ao comprimir o pacote.")
+        else:
+            with tarfile.open(tmp, "w:xz", preset=6) as t:
+                t.add(pasta, "OpenSim", filter=sem_dono)
         os.replace(tmp, arq)
     print(f"Pronto: {arq} ({arq.stat().st_size / 1e6:.0f} MB)\nSHA-256: {soma(arq)}")
 
