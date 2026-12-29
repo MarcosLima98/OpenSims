@@ -49,6 +49,10 @@ A posição dos bancos do carro e os pontos de colisão são calculados igual em
 
 Um segundo real é um minuto na cidade. O servidor simula 5 vezes por segundo e envia só quem mudou; o cliente preenche o movimento entre os avisos. Quem sai do jogo some da cidade com as necessidades congeladas, e o carro volta para casa.
 
+Quando a conexão de quem já está na cidade cai, ou fica 10 segundos em silêncio, `rede.gd` tenta de novo e `_voltou`, em `jogo.gd`, refaz o que pode ter mudado. Cada entrada recebe uma marca, `vez`. A volta automática manda a sua, e o servidor a recusa se o personagem já entrou por outro computador, para os dois não ficarem se derrubando. `python3 -m testes.queda` abre uma cidade cuja conexão cai quando se pede.
+
+O personagem passa para outro computador por um código curto, de `sistemas/mudanca.py`. O código fica só na memória, vale uma vez e leva a mesma ficha.
+
 `PROTOCOLO`, em `servir.py`, muda quando cliente e servidor deixam de se entender. `VERSAO`, em `mundo.py`, muda só se a organização geral do arquivo da cidade mudar.
 
 ## Como acrescentar um sistema
