@@ -44,11 +44,11 @@ class Idade(Sistema):
         return {"gente": {str(m.id): [m.fase, round(self.dias.get(m.id, 0.0), 4)] for m in self.w.moradores.values() if not m.npc},
                 "ritmos": {str(i): r for i, r in self.ritmos.items()}}
 
-    def nasceu(self, m, dados):
+    def nasceu(self, m, dados, quem=None):
         fase = dados.get("fase", "jovem")
         if not isinstance(fase, str) or fase not in FASES:
             raise Erro("Escolha uma idade.")
-        if dados.get("t") != "familiar":
+        if not quem:
             if fase in MENORES:
                 raise Erro("O primeiro da casa precisa ser jovem, adulto ou idoso.")
             self.ritmos[m.id] = "normal"

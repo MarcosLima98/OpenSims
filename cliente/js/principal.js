@@ -244,7 +244,7 @@ function menuPessoa(px, py, m) {
   if (m.carro) { const c = j.carros.get(m.carro); if (c) return menuCarro(px, py, c); }
   if (m.id === j.voce) return abrirMenu(px, py, m.nome, 'Você', [{ icone: '🎥', nome: 'Seguir com a câmera', faz: () => { cam.seguir = true; } }]);
   const r = j.eu.rel[m.id] || 0;
-  abrirMenu(px, py, m.nome, m.npc ? 'Vizinhança' : 'Jogador(a)', Object.entries(cat.sociais).filter(([, c]) => !c.so_fase && !(c.so_jogador && (m.npc || m.casa === j.eu.casa || j.eu.casa == null)))
+  abrirMenu(px, py, m.nome, m.npc ? 'Vizinhança' : 'Jogador(a)', Object.entries(cat.sociais).filter(([, c]) => !c.so_fase && !c.romance && !(c.so_jogador && (m.npc || m.casa === j.eu.casa || j.eu.casa == null)))
     .filter(([, c]) => r <= (c.max ?? 100))
     .map(([a, c]) => ({ icone: c.icone, nome: c.nome, nao: r < c.min ? `amizade ${c.min}` : faltaDinheiro(c), faz: () => enviar({ t: 'acao', tipo: 'social', acao: a, alvo: m.id }) })));
 }

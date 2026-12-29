@@ -93,6 +93,16 @@ Cada morador tem uma `fase`: `bebe`, `crianca`, `adolescente`, `jovem`, `adulto`
 - `Morador.escala` compara o quadril com o de um adulto. Use para acertar alturas de assento, etiqueta e passo.
 - Os corpos das outras idades saem de `pipeline/corpos.py`, na tabela `IDADES`. Os três portes valem para jovem e adulto.
 
+## Laços
+
+Parentesco, namoro, casamento e separação ficam em `servidor/sistemas/lacos.py`, e a aba, os menus e a árvore em `jogo/scripts/partes/lacos.gd`.
+
+- Só se guarda quem são os pais de cada um. Avós, irmãos, tios e primos saem dessa conta. Um número negativo em `pais` é alguém de quem só se sabe que existiu, e serve para dois irmãos sem pais na cidade.
+- Romance é só entre jovens, adultos e idosos que não são parentes, nem por casamento de um dos pais. `Lacos.permite` recusa no pedido, no começo e no fim da interação. Não afrouxe essa regra.
+- Em `sociais.json`, `romance` diz em que estado do casal a interação vale (`estado`, em que `""` é sem compromisso), o romance mínimo (`min`), quanto rende (`mais`) e em que estado o casal fica (`vira`).
+- Cada pessoa tem um compromisso por vez. Interação romântica com a pessoa de outro jogador sempre pede licença.
+- Um sistema pode reagir ao fim de uma interação com `fez` e sugerir o que alguém sozinho quer fazer com `vontades`.
+
 ## A cidade salva
 
 Cada sistema grava a sua parte, com a sua `versao`. Mudou o formato? Aumente a `versao` e faça `abrir` aceitar também a antiga. Lotes, objetos, moradores e carros têm versões próprias em `FORMATOS`, com a conversão em `CONVERSORES`.

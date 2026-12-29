@@ -199,7 +199,11 @@ class Vida(Transito, Carreira):
         if not t or t.id != c[1] or t.fase != "esperando":
             return
         if sim:
-            self._comecar_social(quem, t, alvo)
+            try:
+                self._comecar_social(quem, t, alvo)
+            except Erro as e:
+                self.avisar(quem, str(e))
+                self.cancelar(quem, t.id)
         else:
             self.avisar(quem, f"{alvo.nome} não quis agora.")
             self.cancelar(quem, t.id)
@@ -504,7 +508,8 @@ class Vida(Transito, Carreira):
         if t.resta > 1e-6:
             return
         v = c["rel"]
-        if self.sorte.random() < c.get("falha", 0):
+        certo = self.sorte.random() >= c.get("falha", 0)
+        if not certo:
             v = -3
             self.balao(alvo, "😐")
         elif v > 0:
@@ -519,6 +524,8 @@ class Vida(Transito, Carreira):
         w.mudar_relacao(m.id, alvo.id, v)
         if t.acao == "convidar_morar":
             self._mudar_casa(m, alvo)
+        for s in w.sistemas.values():
+            s.fez(m, t.acao, alvo, certo)
         self._concluir(m, t)
 
     def _visivel(self, v, alvo):
@@ -528,6 +535,7 @@ class Vida(Transito, Carreira):
         return self.w.passa(*v, dx, dz)
 
     def _comecar_social(self, m, t, alvo):
+        self.w.permite(m, "social", t.acao, alvo.id)     # pode ter mudado desde o pedido
         if t.cat.get("custo"):
             self.w.mexer(m, -t.cat["custo"])
         t.fase, t.resta = "fazendo", t.cat["dur"]
@@ -618,6 +626,8 @@ class Vida(Transito, Carreira):
                                        and not c.get("pede") and not c.get("custo") and not c.get("so_fase") and r <= c.get("max", 100)])
                 valor = self._valor(m, CAT["sociais"][a]["nec"]) + (3000 if m.npc else 0)
                 opcoes.append((valor * self.sorte.uniform(0.6, 1.1), "social", a, p.id))
+        for s in w.sistemas.values():
+            opcoes += s.vontades(m)
         opcoes.sort(key=lambda t: -t[0])
         for v, tipo, a, alvo in opcoes[:6]:
             if v <= 0:
