@@ -592,6 +592,13 @@ class Vida(Transito, Carreira):
         if m.npc and self._hora_de_ir(m):
             return
         w = self.w
+        for s in w.sistemas.values():
+            t = s.vontade(m)
+            if t:
+                try:
+                    return self.pedir(m, "obj", *t, sozinho=True)
+                except Erro:
+                    pass
         opcoes = []
         for o in w.objetos.values():
             if not o.cat["acoes"] or len(o.uso) >= len(o.cat.get("vagas", (0,))):

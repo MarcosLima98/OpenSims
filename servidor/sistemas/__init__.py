@@ -53,6 +53,9 @@ class Sistema:
     def usou(self, m, o, acao):
         """Um morador terminou de usar um objeto."""
 
+    def vontade(self, m):
+        """Alguém sem ordens procura o que fazer. Devolve (ação, id do objeto) para passar na frente, ou None."""
+
     # ---------- jogadores ----------
     def chegou(self, m):
         """O jogador entrou na cidade."""

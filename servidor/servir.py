@@ -13,7 +13,7 @@ from .sala import Sala
 from .web import atender
 
 PORTA = 8420
-PROTOCOLO = 2                  # muda quando cliente e servidor deixam de se entender
+PROTOCOLO = 3                  # muda quando cliente e servidor deixam de se entender
 MUNDO = RAIZ / "dados" / "mundo.json"
 
 

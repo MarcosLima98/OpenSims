@@ -240,6 +240,30 @@ class TestCuidados(unittest.TestCase):
         self.assertEqual(len(self.foto()["objetos"]), n)
 
     # ---------- tudo junto ----------
+    def test_familia_cuida_da_casa(self):
+        self.pede("familiar", nome="Bia", ap=dict(self.m.ap), tracos=["criativo", "sociavel"])
+        bia = next(x for x in self.w.moradores.values() if x.nome == "Bia")
+        sala = next(q for q in self.w.fechados(self.l, 0) if self.w.livre(*q))
+        bia.x, bia.z = sala[0] + 0.5, sala[1] + 0.5
+        bia.nec.update(dict.fromkeys(bia.nec, 90.0))
+        t, q = self.s["tarefas"], bia.quadrado()
+        self.assertIsNone(t.vontade(bia))
+        suja = self.w.deixar(self.l, "sujeira", *q)
+        ch = self.tem("chuveiro")[0]
+        self.assertEqual(t.vontade(bia), ("limpar", suja.id))
+        ch.est["f"] = "quebrado"
+        bia.nec["higiene"] = 0.0
+        self.assertEqual(t.vontade(bia), ("reparar", ch.id))
+        self.assertIsNone(t.vontade(self.m))                 # quem o jogador controla espera a ordem dele
+        bia.nec["energia"] = 5.0
+        self.assertIsNone(t.vontade(bia))
+        bia.nec["energia"] = 90.0
+        for _ in range(3000):
+            self.sala.passo(0.2)
+            if ch.est["f"] != "quebrado" and not self.tem("sujeira"):
+                break
+        self.assertEqual((ch.est["f"], self.tem("sujeira")), ("", []))
+
     def test_grava_e_le(self):
         with tempfile.TemporaryDirectory() as d:
             self.w.arquivo = Path(d) / "m.json"

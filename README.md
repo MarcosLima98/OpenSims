@@ -78,8 +78,6 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 - [x] Sete carreiras, com turno, promoção e dois caminhos em cada uma
 - [x] Seis carros para comprar, dirigir e dar carona
 - [x] Reforma com paredes, portas, janelas, pisos, pintura e 42 móveis
-- [x] Paredes na diagonal e curvas, cercas, muretas e piscinas
-- [x] Casas com porão e até três andares, escadas e escolha de telhado (Page Up e Page Down mudam o andar à vista)
 - [x] Dia e noite, música e sons próprios
 - [x] Multiplayer na mesma cidade, com o servidor conferindo as ações
 - [x] Mods de móveis, ações, carros, pisos, tintas e carreiras, só com dados
@@ -108,13 +106,14 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 
 ### 3. Casa e criação
 
-- [ ] Vários andares, escadas, porões, telhados livres e terreno com relevo
-- [ ] Paredes na diagonal e curvas, piscinas, cercas e portões
+- [x] Vários andares, escadas, porões e telhados livres
+- [ ] Terreno com relevo
+- [x] Paredes na diagonal e curvas, piscinas, cercas e portões
 - [ ] Centenas de móveis, com variações de estilo, cor e material
-- [ ] Desfazer e refazer, copiar cômodos e guardar casas prontas para trocar
+- [x] Desfazer e refazer, copiar cômodos e guardar casas prontas para trocar
 - [ ] Editor de rosto e corpo com ajuste fino, tatuagens, maquiagem e idade
 - [ ] Guarda-roupa por ocasião, com muitas peças que combinam entre si
-- [ ] Contas, limpeza, objetos que quebram, incêndio e roubo
+- [x] Contas, limpeza, objetos que quebram, incêndio e roubo
 
 ### 4. Cidade viva
 

@@ -116,7 +116,7 @@ func _parar_servidor() -> void:
 func parte(n: String) -> Parte: return get_node(n)
 
 func _catalogo(c: Dictionary) -> void:
-	if int(c.get("protocolo", 0)) != 2: _voltar("Essa cidade usa outra versão do jogo."); return
+	if int(c.get("protocolo", 0)) != 3: _voltar("Essa cidade usa outra versão do jogo."); return
 	cat = c; ui.cat = c; if cidade: cidade.queue_free()
 	var t0 := Time.get_ticks_msec(); Objetos.prontos.clear(); cidade = Cidade.new(); add_child(cidade); cidade.montar(c); direcao.cidade = cidade; print("MEDE montar cidade ms ", Time.get_ticks_msec() - t0)
 
