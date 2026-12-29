@@ -13,7 +13,8 @@ O OpenSim quer ter a amplitude de sistemas de um simulador de vida, com cidade, 
 
 O visual da primeira versão, em WebGL, era simples demais, e o jogo passou para o Godot. O servidor em Python continua mandando em tudo; `jogo/` é um cliente novo que fala o mesmo protocolo, por isso cidade, carreiras, mods e multiplayer valem nas duas versões.
 
-- `jogo/scripts/jogo.gd`: abre e fecha o servidor, recebe as mensagens, câmera, luz, sons e cliques. `rede.gd`: conexão. `interface.gd` e `tela.gd`: telas. `obra.gd`: reforma. `direcao.gd`: volante.
+- `jogo/scripts/jogo.gd`: abre e fecha o servidor, recebe as mensagens, câmera, luz, sons e cliques. `rede.gd`: conexão. `interface.gd` e `tela.gd`: telas. `criacao.gd` e `mapa.gd`: criar personagem e mapa.
+- `partes/`: abas do painel, itens de menu e o lado visual de cada sistema, um por arquivo. A base é `parte.gd`. `obra.gd`: reforma. `direcao.gd`: volante.
 - `cidade.gd`, `lote.gd`, `casa.gd`, `objetos.gd`, `moveis.gd`, `verde.gd`, `carro.gd`: mundo 3D montado a partir dos dados. `malha.gd` e `materiais.gd`: base de todos. `morador.gd`: pessoas.
 - `pipeline/`: scripts que geram corpos, animações, texturas e sons a partir de `arte-original/`, que fica fora do repositório.
 - `servidor/fichas.py`: guarda a ficha do personagem e aproveita a da versão antiga.
@@ -30,10 +31,11 @@ Para mods, a alternativa era aceitar scripts. Daria mais liberdade, mas obrigari
 
 ## Onde fica cada coisa
 
-- `cliente/catalogo.json`: mapa, móveis, ações, carros, carreiras, preços e efeitos, lido pelos dois lados. Um móvel novo do jogo entra aqui e ganha um modelo em `modelos.js`.
+- `cliente/catalogo/`: mapa, móveis, ações, carros, carreiras, preços e efeitos, lido pelos dois lados, com um arquivo por assunto. O servidor junta tudo em `/catalogo.json`. Um móvel novo do jogo entra aqui e ganha um modelo em `modelos.js`.
 - `servidor/`
   - `mundo.py`: estado, construção, vagas e gravação. `cidade.py`: cidade inicial e a ampliação das cidades antigas
   - `vida.py`: necessidades, ações e autonomia. `carreira.py`: empregos. `transito.py`: carros e piloto automático. `caminho.py`: rotas a pé
+  - `sistemas/`: regras que vivem cada uma no seu arquivo. `catalogo.py`: junta o catálogo
   - `mods.py`: conferência, instalação e junção dos mods ao catálogo. `visita.py`: ponte local para a cidade de um amigo
   - `sala.py`: jogadores conectados. `web.py`: HTTP e WebSocket. `__main__.py`: servidor sem janela
 - `opensim.py`: a janela da versão antiga e a instalação dos ícones no menu.
@@ -47,4 +49,31 @@ A posição dos bancos do carro e os pontos de colisão são calculados igual em
 
 Um segundo real é um minuto na cidade. O servidor simula 5 vezes por segundo e envia só quem mudou; o cliente preenche o movimento entre os avisos. Quem sai do jogo some da cidade com as necessidades congeladas, e o carro volta para casa.
 
-`PROTOCOLO`, em `servir.py`, muda quando cliente e servidor deixam de se entender. `VERSAO`, em `mundo.py`, muda quando o arquivo da cidade precisa ser convertido.
+`PROTOCOLO`, em `servir.py`, muda quando cliente e servidor deixam de se entender. `VERSAO`, em `mundo.py`, muda só se a organização geral do arquivo da cidade mudar.
+
+## Como acrescentar um sistema
+
+Um recurso novo não precisa mexer em `sala.py`, `vida.py`, `mundo.py`, `jogo.gd` nem `interface.gd`. São dois arquivos, encontrados sozinhos:
+
+1. **`servidor/sistemas/contas.py`**, com uma classe que herda de `Sistema` e tem `nome = "contas"`. Implemente só o que precisar:
+
+   | Quero | Uso |
+   |---|---|
+   | Guardar algo na cidade | `gravar()` e `abrir(dados, versao)` |
+   | Atender a um pedido do jogador | `pedidos = {"pagar": "pagar"}` e o método `pagar(m, p)`, que confere tudo e recusa com `Erro` |
+   | Rodar com o tempo | `passo(dt, minutos)` para a cidade e `viver(m, dt, minutos)` para cada morador |
+   | Uma tarefa na fila do morador | `tarefas`, `pode`, `tarefa` e `soltar` |
+   | Mostrar algo só ao jogador | `painel(m)`, que chega em `eu.sis.contas` |
+   | Mostrar algo a todos | `publico()` para quem entra e `contar(dados)` quando muda |
+
+2. **`jogo/scripts/partes/contas.gd`**, que começa com `extends Parte` e define `sistema = "contas"`. Pode ter uma aba, itens nos menus, uma tecla e reagir a `entrou`, `recebeu` e `eu_mudou`.
+
+Se dois sistemas usarem o mesmo nome, pedido ou tarefa, o servidor avisa ao abrir.
+
+## A cidade salva
+
+Cada sistema grava a sua parte, com a sua `versao`. Mudou o formato? Aumente a `versao` e faça `abrir` aceitar também a antiga. Lotes, objetos, moradores e carros têm versões próprias em `FORMATOS`, com a conversão em `CONVERSORES`.
+
+Antes de converter, o jogo guarda uma cópia da cidade ao lado da original. Uma cidade mais nova que o jogo é recusada sem ser alterada, e a parte de um sistema que esta cópia não tem é mantida como está.
+
+Objetos e moradores já dizem em que `andar` estão. Por enquanto é sempre 0, o térreo; caminhos e construção em outros andares chegam com a etapa de vários andares.

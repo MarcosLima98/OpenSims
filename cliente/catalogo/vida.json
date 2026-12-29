@@ -1,0 +1,29 @@
+{
+ "necessidades": {
+  "fome":{"nome":"Fome","icone":"🍲","queda":0.105},
+  "energia":{"nome":"Energia","icone":"🌙","queda":0.085},
+  "higiene":{"nome":"Higiene","icone":"🫧","queda":0.07},
+  "lazer":{"nome":"Lazer","icone":"🪁","queda":0.09},
+  "companhia":{"nome":"Companhia","icone":"💬","queda":0.06}
+ },
+ "habilidades": {
+  "culinaria":{"nome":"Culinária","icone":"🥘"},
+  "musica":{"nome":"Música","icone":"🎵"},
+  "arte":{"nome":"Arte","icone":"🎨"},
+  "jardim":{"nome":"Jardinagem","icone":"🌱"},
+  "saber":{"nome":"Saber","icone":"📖"},
+  "oficina":{"nome":"Oficina","icone":"🔧"},
+  "prosa":{"nome":"Prosa","icone":"🗣️"},
+  "folego":{"nome":"Fôlego","icone":"💪"}
+ },
+ "tracos": {
+  "notivago":{"nome":"Notívago","desc":"Cansa menos à noite"},
+  "guloso":{"nome":"Bom de garfo","desc":"Comida satisfaz mais"},
+  "criativo":{"nome":"Criativo","desc":"Aprende arte e música mais rápido"},
+  "maoverde":{"nome":"Mão boa pra planta","desc":"Aprende jardinagem mais rápido"},
+  "sociavel":{"nome":"Puxa-assunto","desc":"Faz amizade mais rápido"},
+  "sossegado":{"nome":"Sossegado","desc":"Demora a ficar entediado"},
+  "caprichoso":{"nome":"Caprichoso","desc":"Fica limpo por mais tempo"},
+  "trabalhador":{"nome":"Mão na massa","desc":"Ganha 20% a mais trabalhando"}
+ }
+}

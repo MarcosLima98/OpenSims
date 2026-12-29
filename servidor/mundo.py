@@ -7,10 +7,11 @@ import re
 import secrets
 from pathlib import Path
 
+from . import catalogo, sistemas
 from .caminho import ORTO, aresta, buscar
 
 RAIZ = Path(__file__).resolve().parent.parent
-CAT = json.loads((RAIZ / "cliente" / "catalogo.json").read_text(encoding="utf-8"))
+CAT = catalogo.ler(RAIZ / "cliente" / "catalogo")
 MODS = []                      # conteúdo dos mods ligados, como veio nos arquivos
 NECS = list(CAT["necessidades"])
 HABS = list(CAT["habilidades"])
@@ -19,7 +20,11 @@ LARG, PROF = CAT["mapa"]["larg"], CAT["mapa"]["prof"]   # tamanho da cidade em q
 LOTE_L, LOTE_P = 14, 16
 PAREDE, PORTA, JANELA = 1, 2, 3
 CORES_APARENCIA = re.compile(r"^#[0-9a-f]{6}$")
-VERSAO = 2
+VERSAO = 3
+# Versão de cada parte da cidade salva. Para mudar uma, aumente o número e ponha em CONVERSORES[parte, versão antiga]
+# uma função que recebe o arquivo inteiro e o deixa no formato seguinte. As partes não dependem umas das outras.
+FORMATOS = {"lotes": 1, "objetos": 1, "moradores": 1, "carros": 1}
+CONVERSORES = {}
 MAX_CARROS = 2                 # por casa
 
 
@@ -79,10 +84,11 @@ class Lote:
 
 
 class Objeto:
-    def __init__(self, id, tipo, x, z, rot, lote, cor=0, est=None):
+    def __init__(self, id, tipo, x, z, rot, lote, cor=0, est=None, andar=0):
         self.id, self.tipo, self.x, self.z = id, tipo, x, z
         self.rot, self.lote, self.cor = rot, lote, cor
         self.est = est if est is not None else ({"f": "vazio", "c": 0} if tipo == "canteiro" else {})
+        self.andar = andar                    # 0 é o térreo
         self.uso = {}                         # vaga -> id do morador
 
     @property
@@ -110,7 +116,7 @@ class Objeto:
                 cz - ax * math.sin(a) + az * math.cos(a))
 
     def publico(self):
-        return [self.id, self.tipo, self.x, self.z, self.rot, self.lote, self.cor, self.est.get("f", "")]
+        return [self.id, self.tipo, self.x, self.z, self.rot, self.lote, self.cor, self.est.get("f", ""), self.andar]
 
 
 class Morador:
@@ -122,6 +128,7 @@ class Morador:
         self.x = self.z = 0.0
         self.y = 0.0
         self.rot = 0.0
+        self.andar = 0                        # 0 é o térreo
         self.nec = {n: 80.0 for n in NECS}
         self.hab = {h: 0.0 for h in HABS}
         self.planos = []
@@ -190,7 +197,7 @@ class Carro:
 
 
 CAMPOS = ("id", "nome", "ap", "tracos", "npc", "chave", "casa", "bolso", "x", "z", "nec", "hab",
-          "planos", "dia_planos", "autonomia", "trab", "hist")
+          "planos", "dia_planos", "autonomia", "trab", "hist", "andar")
 
 
 class Mundo:
@@ -205,6 +212,10 @@ class Mundo:
         self.novos_carros, self.fora_carros = set(), set()
         self.guardado = {"objetos": [], "pisos": [], "carros": []}   # coisas de mods desligados
         self.bloq_carro = {}
+        self.sistemas = sistemas.criar(self)
+        self.pedidos = sistemas.rotas(self.sistemas, "pedidos")
+        self.tarefas = sistemas.rotas(self.sistemas, "tarefas")
+        self.partes = {}                      # partes de sistemas que esta cópia do jogo não tem
         if self.arquivo and self.arquivo.exists():
             self._ler()
         else:
@@ -520,9 +531,14 @@ class Mundo:
     def gravar(self):
         if not self.arquivo:
             return
-        d = {"versao": VERSAO, "minuto": self.minuto, "prox": self.prox,
+        partes = dict(self.partes)
+        for s in self.sistemas.values():
+            v = s.gravar()
+            if v is not None:
+                partes[s.nome] = {"versao": s.versao, "dados": v}
+        d = {"versao": VERSAO, "formatos": FORMATOS, "partes": partes, "minuto": self.minuto, "prox": self.prox,
              "lotes": [{**self.lote_publico(l), "dinheiro": l.dinheiro} for l in self.lotes.values()],
-             "objetos": [[o.id, o.tipo, o.x, o.z, o.rot, o.lote, o.cor, o.est] for o in self.objetos.values()],
+             "objetos": [[o.id, o.tipo, o.x, o.z, o.rot, o.lote, o.cor, o.est, o.andar] for o in self.objetos.values()],
              "moradores": [{c: getattr(m, c) for c in CAMPOS} for m in self.moradores.values()],
              "carros": [[c.id, c.modelo, c.cor, c.lote, round(c.tanque, 1)] for c in self.carros.values()],
              "guardado": self.guardado, "rel": [[*k, v] for k, v in self.rel.items()]}
@@ -537,12 +553,20 @@ class Mundo:
     def _ler(self):
         d = json.loads(self.arquivo.read_text(encoding="utf-8"))
         velha = d.get("versao")
-        if velha not in (1, VERSAO):
+        tem = {p: d.get("formatos", {}).get(p, 1) for p in FORMATOS}
+        partes = d.get("partes", {})
+        if velha not in range(1, VERSAO + 1) or any(tem[p] > FORMATOS[p] for p in FORMATOS) \
+                or any(n in partes and partes[n]["versao"] > s.versao for n, s in self.sistemas.items()):
             raise SystemExit(f"{self.arquivo} é de outra versão do jogo; não vou sobrescrever.")
-        if velha == 1:
-            copia = self.arquivo.with_suffix(".v1.json")
+        antigas = [f"{p}{tem[p]}" for p in FORMATOS if tem[p] < FORMATOS[p]] \
+            + [f"{n}{partes[n]['versao']}" for n, s in self.sistemas.items() if n in partes and partes[n]["versao"] < s.versao]
+        if velha < VERSAO or antigas:         # guarda a cidade como estava antes de converter
+            copia = self.arquivo.with_suffix("." + "-".join([f"v{velha}", *antigas]) + ".json")
             if not copia.exists():
                 copia.write_bytes(self.arquivo.read_bytes())
+        for p, v in tem.items():
+            for n in range(v, FORMATOS[p]):
+                CONVERSORES[p, n](d)
         dx = 8 if velha == 1 else 0           # a cidade cresceu e ganhou uma avenida a oeste
         self.minuto, self.prox = d["minuto"], d["prox"]
         g = d.get("guardado", {})
@@ -597,3 +621,8 @@ class Mundo:
         if velha == 1:
             from .cidade import ampliar
             ampliar(self)
+        for n, v in partes.items():
+            if n in self.sistemas:
+                self.sistemas[n].abrir(v["dados"], v["versao"])
+            else:
+                self.partes[n] = v

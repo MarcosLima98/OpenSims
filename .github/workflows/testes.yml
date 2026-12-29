@@ -1,0 +1,39 @@
+name: Testes
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regras:
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s testes -t . -v
+  godot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar o Godot
+        run: |
+          curl -fsSLo godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip -d ferramentas
+          mv ferramentas/Godot_v4.8-stable_linux.x86_64 ferramentas/godot
+      - name: Preparar a arte
+        run: ferramentas/godot --headless --path jogo --import
+      - name: Conferir os scripts
+        run: ferramentas/godot --headless --path jogo -s res://scripts/confere.gd

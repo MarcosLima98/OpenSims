@@ -121,7 +121,7 @@ func _aguas(x0: float, x1: float, z0: float, z1: float, cor: String) -> void:
 # ---------- objetos ----------
 func por_objeto(o: Array) -> void:
 	tirar_objeto(int(o[0])); var n = Objetos.criar(o[1], int(o[6]), o[7]); var t = Objetos.lugar(o[1], o[2], o[3], int(o[4])); add_child(n); n.transform = t; var d = cobertos.has(Vector2i(int(o[2]), int(o[3])))
-	n.position.y = altura(t.origin.x, t.origin.z); objetos[int(o[0])] = {"id": int(o[0]), "tipo": o[1], "x": int(o[2]), "z": int(o[3]), "rot": int(o[4]), "cor": int(o[6]), "est": o[7], "no": n, "dentro": d}; n.visible = dentro_vis or not d
+	n.position.y = altura(t.origin.x, t.origin.z); objetos[int(o[0])] = {"id": int(o[0]), "tipo": o[1], "x": int(o[2]), "z": int(o[3]), "rot": int(o[4]), "cor": int(o[6]), "est": o[7], "andar": int(o[8]), "no": n, "dentro": d}; n.visible = dentro_vis or not d
 
 func tirar_objeto(id: int) -> void: if objetos.has(id): objetos[id].no.queue_free(); objetos.erase(id)
 

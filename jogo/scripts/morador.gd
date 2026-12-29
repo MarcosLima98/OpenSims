@@ -10,6 +10,8 @@ var id := 0; var nome = ""; var npc = false; var casa = -1; var ap = {}; var cor
 var de := Vector3.ZERO; var para = Vector3.ZERO; var rde = 0.0; var rpara = 0.0; var t0 = 0.0; var dur = 0.2; var alvo_y = 0.0; var novo = true
 var pisca := 2.0; var tempo = randf() * 9; var humor = 75.0; var objetos_mao = {}
 
+var andar := 0                 # em que andar está; 0 é o térreo
+
 func _init() -> void: tempo = randf() * 9
 
 func vestir(a: Dictionary) -> void:
@@ -85,7 +87,7 @@ func posicao(p: Array) -> void:
 	var c = int(p[7]); var agora = Time.get_ticks_msec() / 1000.0; var alvo = Vector3(p[1], p[2], p[3]); var dt = agora - t0
 	de = position; rde = rotation.y; para = alvo; rpara = p[4]; dur = clampf(dt, 0.16, 0.36) * 0.95 + 0.02 if dt < 0.42 else 0.205; t0 = agora
 	if novo or de.distance_to(Vector3(alvo.x, de.y, alvo.z)) > 6 or c != carro or (p[5] in ["sentar", "deitar", "banho"]) != (pose in ["sentar", "deitar", "banho"]): de = alvo; position = alvo; rotation.y = rpara; rde = rpara; novo = false
-	carro = c; assento = int(p[8]); pose = p[5]; icone = p[6]
+	andar = int(p[9]); carro = c; assento = int(p[8]); pose = p[5]; icone = p[6]
 
 ## chao(x, z) devolve a altura do piso. Carros cuidam da própria posição.
 func passo(dt: float, chao: Callable, eu: bool) -> void:

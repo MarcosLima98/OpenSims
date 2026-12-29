@@ -19,7 +19,8 @@ PLANOS = [("lanche", 2), ("cozinhar", 2), ("ler", 1), ("tocar", 1), ("pintar", 1
 
 
 class Tarefa:
-    def __init__(self, id, tipo, acao, alvo=None, destino=None, sozinho=False):
+    def __init__(self, id, tipo, acao, alvo=None, destino=None, sozinho=False, ficha=None):
+        self.ficha = ficha         # nome e ícone das tarefas que vêm de um sistema
         self.id, self.tipo, self.acao = id, tipo, acao
         self.alvo, self.destino, self.sozinho = alvo, destino, sozinho
         self.fase = "nova"
@@ -31,6 +32,8 @@ class Tarefa:
 
     @property
     def cat(self):
+        if self.ficha:
+            return self.ficha
         if self.tipo == "andar":
             return {"nome": "Ir até lá", "icone": "👣"}
         if self.tipo == "entrar":
@@ -52,6 +55,8 @@ class Vida(Transito, Carreira):
         self.convites = {}         # id do convidado -> (id de quem pediu, id da tarefa, prazo)
         self.seq = 0
         self.relogio = 0.0         # segundos simulados
+        for s in mundo.sistemas.values():
+            s.ligar(self)
 
     def avisar(self, m, texto):
         if not m.npc:
@@ -94,6 +99,8 @@ class Vida(Transito, Carreira):
         elif tipo == "trabalho":
             if not m.trab or any(t.tipo == "trabalho" for t in m.fila):
                 raise Erro("Você já está a caminho do trabalho." if m.trab else "Você está sem emprego.")
+        elif tipo in w.tarefas:
+            w.tarefas[tipo].pode(m, Tarefa(0, tipo, acao, alvo, destino, sozinho))
         else:
             raise Erro("Pedido inválido.")
         if not sozinho:
@@ -103,7 +110,8 @@ class Vida(Transito, Carreira):
                 for t in [t for t in m.fila if t.tipo == "andar"]:
                     self.cancelar(m, t.id)
         self.seq += 1
-        m.fila.append(Tarefa(self.seq, tipo, acao, alvo, destino, sozinho))
+        ficha = w.tarefas[tipo].tarefas[tipo] if tipo in w.tarefas else None
+        m.fila.append(Tarefa(self.seq, tipo, acao, alvo, destino, sozinho, ficha))
         m.ocioso = 0.0
 
     def _pode_usar(self, m, o, acao):
@@ -129,6 +137,8 @@ class Vida(Transito, Carreira):
 
     def _soltar(self, m, t):
         """Desfaz os efeitos de posição de uma tarefa em andamento."""
+        if t.tipo in self.w.tarefas:
+            self.w.tarefas[t.tipo].soltar(m, t)
         if t.viagem:
             c = self.w.carros.get(t.viagem["carro"])
             if c and self.carro_de(m) is c:
@@ -202,6 +212,11 @@ class Vida(Transito, Carreira):
         for m in list(w.moradores.values()):
             if m.online:
                 self._viver(m, dt, minutos)
+        for s in w.sistemas.values():
+            s.passo(dt, minutos)
+            for m in list(w.moradores.values()):
+                if m.online:
+                    s.viver(m, dt, minutos)
 
     def _viver(self, m, dt, minutos):
         w = self.w
@@ -282,6 +297,8 @@ class Vida(Transito, Carreira):
     def _fazer(self, m, t, dt, minutos):
         if t.viagem and not self._viajar(m, t, dt):
             return
+        if t.tipo in self.w.tarefas:
+            return self.w.tarefas[t.tipo].tarefa(m, t, dt, minutos)
         {"andar": self._t_andar, "entrar": self._t_entrar, "trabalho": self._t_trabalho, "obj": self._t_obj, "social": self._t_social}[t.tipo](m, t, dt, minutos)
 
     def _t_andar(self, m, t, dt, minutos):
@@ -597,6 +614,7 @@ def painel(vida, m):
             "hab": {h: round(m.hab[h], 2) for h in HABS},
             "dinheiro": int(w.saldo(m)), "casa": m.casa, "autonomia": m.autonomia, "planos": m.planos,
             "trab": ficha_trabalho(m), "carro": list(m.carro) if m.carro else None,
+            "sis": {s.nome: p for s in w.sistemas.values() if (p := s.painel(m)) is not None},
             "tanques": {c.id: round(c.tanque) for c in w.garagem(m.casa)} if m.casa is not None else {},
             "fila": [{"id": t.id, "nome": t.cat["nome"], "icone": t.cat["icone"], "sozinho": t.sozinho,
                       "p": round(1 - t.resta / t.total, 2) if t.fase == "fazendo" and t.total and t.tipo in ("obj", "trabalho") else 0}

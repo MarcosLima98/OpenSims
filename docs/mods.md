@@ -44,7 +44,7 @@ Se você desligar um mod, os móveis, pisos e carros dele somem da cidade, mas f
 
 Só `formato`, `id` e `nome` são obrigatórios. Os nomes internos usam letras minúsculas sem acento, números e `_`. Um campo que o jogo não conhece faz o mod ser recusado, para erros de digitação não passarem em silêncio. As cores são sempre `#rrggbb`, em minúsculas.
 
-Dentro do mod, use o nome curto das suas coisas. Se o mod não tiver aquele nome, vale o do jogo, listado em `cliente/catalogo.json`.
+Dentro do mod, use o nome curto das suas coisas. Se o mod não tiver aquele nome, vale o do jogo, listado nos arquivos de `cliente/catalogo`.
 
 ## Ações
 
