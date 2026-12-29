@@ -47,7 +47,7 @@ func criar() -> void:
 	if criando or jogo.meu_carro(): if not criando: ui.aviso("Saia do carro primeiro."); return
 	criando = true; jogo.obra.fechar(); var ap := Interface.sortear(); var eu_no: Morador = gente[voce].no; var lado := Vector3(cos(eu_no.rotation.y), 0, -sin(eu_no.rotation.y)); var p := Morador.new(); jogo.add_child(p); jogo.previa = p
 	p.vestir(ap); p.position = eu_no.position + lado * 0.9; p.rotation.y = eu_no.rotation.y; jogo.reapresentar = true; jogo.seguir = false; jogo.por_fora = true; jogo.foco = p.position + Vector3(0, 1, 0); jogo.dist = 4.5; jogo.incl = 0.12; jogo.giro = eu_no.rotation.y - 0.1
-	ui.criacao(ap, "", {"titulo": "Quem vai morar com você?", "botao": "Trazer para casa", "t": "familiar", "fases": Criacao.NOMES.keys(), "cancelar": _fim})
+	ui.criacao(ap, "", {"titulo": "Quem vai morar com você?", "botao": "Trazer para casa", "t": "familiar", "fases": Criacao.NOMES.keys(), "de": gente[voce].nome.get_slice(" ", 0), "parentes": jogo.parte("lacos").possiveis, "cancelar": _fim})
 
 func _fim() -> void:
 	criando = false; if is_instance_valid(jogo.previa): jogo.previa.queue_free()

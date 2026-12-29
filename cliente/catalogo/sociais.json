@@ -15,6 +15,13 @@
   "dar_comida":{"nome":"Dar comida","icone":"🍼","dur":10,"rel":4,"so_fase":["bebe"],"nec":{"companhia":4},"nec_alvo":{"fome":60},"min":-100},
   "dar_banho":{"nome":"Dar banho","icone":"🛁","dur":12,"rel":3,"so_fase":["bebe"],"nec":{"companhia":4},"nec_alvo":{"higiene":80},"min":-100},
   "ninar":{"nome":"Ninar","icone":"🌙","dur":20,"rel":4,"so_fase":["bebe"],"nec":{"companhia":6},"nec_alvo":{"energia":60},"min":-100},
-  "brincar":{"nome":"Brincar de esconde-esconde","icone":"🙈","dur":14,"rel":6,"so_fase":["bebe"],"nec":{"companhia":10,"lazer":10},"nec_alvo":{"lazer":45,"companhia":30},"min":-100}
+  "brincar":{"nome":"Brincar de esconde-esconde","icone":"🙈","dur":14,"rel":6,"so_fase":["bebe"],"nec":{"companhia":10,"lazer":10},"nec_alvo":{"lazer":45,"companhia":30},"min":-100},
+  "paquerar":{"nome":"Paquerar","icone":"😉","dur":8,"rel":4,"falha":0.15,"pede":true,"nec":{"companhia":12,"lazer":8},"min":10,"romance":{"estado":["","namoro","noivado","casamento"],"mais":12}},
+  "dar_maos":{"nome":"Dar as mãos","icone":"🤝","dur":8,"rel":4,"pede":true,"nec":{"companhia":16},"min":20,"romance":{"estado":["","namoro","noivado","casamento"],"min":15,"mais":10}},
+  "beijar":{"nome":"Beijar","icone":"💋","dur":5,"rel":6,"pede":true,"nec":{"companhia":22,"lazer":8},"min":30,"romance":{"estado":["","namoro","noivado","casamento"],"min":35,"mais":14}},
+  "pedir_namoro":{"nome":"Pedir em namoro","icone":"💕","dur":8,"rel":8,"pede":true,"nec":{"companhia":18},"min":35,"romance":{"estado":[""],"min":45,"mais":10,"vira":"namoro"}},
+  "pedir_casamento":{"nome":"Pedir em casamento","icone":"💍","dur":10,"rel":10,"custo":80,"pede":true,"nec":{"companhia":25},"min":55,"romance":{"estado":["namoro"],"min":75,"mais":10,"vira":"noivado"}},
+  "casar":{"nome":"Casar","icone":"💒","dur":20,"rel":12,"custo":150,"pede":true,"nec":{"companhia":30,"lazer":30},"min":55,"romance":{"estado":["noivado"],"min":75,"mais":15,"vira":"casamento"}},
+  "separar":{"nome":"Terminar a relação","icone":"💔","dur":10,"rel":-35,"nec":{},"min":-100,"romance":{"estado":["namoro","noivado","casamento"],"vira":"fim"}}
  }
 }

@@ -159,6 +159,30 @@ func fases() -> void:
 	for f in ["crianca", "adolescente", "jovem"]:
 		j.rede.enviar({"t": "aniversario", "id": bebe.id}); ok("virou " + f, await ate(func(): return bebe.fase == f and bebe.no.fase == f, 5)); await get_tree().create_timer(0.35).timeout; await foto("f5" + f, 2)
 
+## Traz parentes, vê a árvore, namora, casa e se separa.
+func lacos() -> void:
+	await entrar(); var primeira: int = j.voce; var p: Node = j.parte("lacos")
+	for q in [["Dona Cida", "Idoso", "Pai ou mãe"], ["Tina", "Criança", "Filho ou filha"], ["Davi", "Adulto", ""]]:
+		await apertar("+"); (j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = q[0]; await apertar(q[1]); if q[2]: await apertar(q[2])
+		if q[0] == "Tina": ok("criança não pode ser marido nem mãe", not "par" in p.possiveis("crianca") and not "pai" in p.possiveis("crianca")); await foto("l1", 20)
+		for t in ["Criativo", "Puxa-assunto"]: await apertar(t)
+		await apertar("Trazer para casa"); ok("chegou " + q[0], await ate(func(): return j.gente.values().any(func(g): return g.nome == q[0]), 8)); await get_tree().create_timer(0.6).timeout
+	var ache := func(n: String) -> Dictionary: return j.gente.values().filter(func(g): return g.nome == n)[0]
+	var tina: Dictionary = ache.call("Tina"); var davi: Dictionary = ache.call("Davi"); var cida: Dictionary = ache.call("Dona Cida")
+	ok("parentesco certo", await ate(func(): return p.laco(tina.id).begins_with("filh") and p.laco(cida.id) in ["mãe", "pai"] and p.laco(davi.id) == "", 5))
+	var menu := func(g: Dictionary) -> Array:
+		var l := []; for x in j.partes: x.na_pessoa(g, l)
+		return l.filter(func(i): return not i.get("nao", "")).map(func(i): return i.nome)
+	ok("sem romance com criança nem com parente", not "Paquerar" in menu.call(tina) and not "Paquerar" in menu.call(cida) and "Paquerar" in menu.call(davi)); ok("beijo ainda não", not "Beijar" in menu.call(davi))
+	var faz := func(a: String, g: Dictionary, cond: Callable) -> bool:
+		for n in 14:
+			if cond.call(): return true
+			if j.eu.fila.is_empty(): j.rede.enviar({"t": "acao", "tipo": "social", "acao": a, "alvo": g.id})
+			await ate(func(): return not j.eu.fila.is_empty(), 1.0); await ate(func(): return j.eu.fila.is_empty() or cond.call(), 14.0)
+		return cond.call()
+	ok("paquera rende romance", await faz.call("paquerar", davi, func(): return j.eu.sis.lacos.amor.get(str(davi.id), 0) > 5)); await apertar("Laços"); await foto("l2", 10); p.abrir_arvore(); await foto("l3", 25); j.ui.fechar_janela()
+	j.rede.enviar({"t": "parentesco", "id": davi.id, "parente": "par"}); ok("casados", await ate(func(): return p.laco(davi.id) in ["marido", "esposa"], 5)); await get_tree().create_timer(0.5).timeout; p.abrir_arvore(); await foto("l4", 25); j.ui.fechar_janela(); j.rede.enviar({"t": "controlar", "id": tina.id}); ok("a filha vê a avó", await ate(func(): return j.voce == tina.id and p.laco(cida.id) in ["avó", "avô"] and p.laco(davi.id) in ["madrasta", "padrasto"], 5)); await foto("l5", 10)
+
 ## Tela inicial e criação de personagem: fotografa e mede.
 func inicio() -> void:
 	var t0 := Time.get_ticks_msec(); var c := CenaInicial.new().montar(); print("MEDE montar cena ms ", Time.get_ticks_msec() - t0); c.free()

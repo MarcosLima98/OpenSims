@@ -16,4 +16,7 @@ func na_pessoa(g: Dictionary, l: Array) -> void:
 		var c: Dictionary = cat.sociais[k]; if (c.get("so_jogador", false) and (g.npc or g.casa == eu.casa or eu.casa == null)) or r > c.get("max", 100): continue
 		var fases: Array = c.get("so_fase", []); if fases and (not g.fase in fases or not _da_casa(g)): continue
 		if not fases and "bebe" in [g.fase, gente[voce].fase] and not k in ["conversar", "abracar", "piada", "elogiar", "dancar_junto"]: continue
-		l.append({"nome": c.nome, "nao": "amizade %d" % c.min if r < c.min else jogo._falta(c), "faz": func(): jogo.rede.enviar({"t": "acao", "tipo": "social", "acao": k, "alvo": g.id})})
+		if c.has("romance"):
+			var falta: Variant = jogo.parte("lacos").romance(g, c); if falta == null: continue
+			if falta: l.append({"nome": c.nome, "nao": falta, "faz": Callable()}); continue
+		l.append({"nome": c.nome, "nao": "amizade %d" % c.min if r < c.min else jogo._falta(c), "nota": "custa %d" % c.custo if c.has("custo") and c.has("romance") else "", "faz": func(): jogo.rede.enviar({"t": "acao", "tipo": "social", "acao": k, "alvo": g.id})})

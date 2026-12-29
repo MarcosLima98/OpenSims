@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvwlktcg5fvb0"
-path="res://.godot/imported/pele_f_madura.jpg-a35f486aa1ba2c6f7e85d2be6325db41.ctex"
+path.s3tc="res://.godot/imported/pele_f_madura.jpg-a35f486aa1ba2c6f7e85d2be6325db41.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://arte/pessoas/tex/pele_f_madura.jpg"
-dest_files=["res://.godot/imported/pele_f_madura.jpg-a35f486aa1ba2c6f7e85d2be6325db41.ctex"]
+dest_files=["res://.godot/imported/pele_f_madura.jpg-a35f486aa1ba2c6f7e85d2be6325db41.s3tc.ctex"]
 
 [params]
 
