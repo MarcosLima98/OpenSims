@@ -5,6 +5,7 @@ fichas.json
 
 # programa do Godot e o que ele gera
 ferramentas/
+pacotes/
 .godot/
 
 # pacotes de arte baixados por pipeline/baixar.py
