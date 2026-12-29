@@ -158,3 +158,15 @@ func fases() -> void:
 	await apertar("Idades"); await foto("f4", 10); await apertar("Lento"); ok("ritmo lento", await ate(func(): return j.eu.sis.idade.ritmo == "lento", 5))
 	for f in ["crianca", "adolescente", "jovem"]:
 		j.rede.enviar({"t": "aniversario", "id": bebe.id}); ok("virou " + f, await ate(func(): return bebe.fase == f and bebe.no.fase == f, 5)); await get_tree().create_timer(0.35).timeout; await foto("f5" + f, 2)
+
+## Animações: ninguém desliza nem teleporta ao sentar, os pés tocam o chão e a mão alcança a panela.
+func animar() -> void:
+	await entrar(); var m := meu()
+	await get_tree().create_timer(1.5).timeout; ok("animador ligado", m.vida.active); var h: float = minf(m.vida.onde.foot_l.y, m.vida.onde.foot_r.y) - m.vida.chao; ok("pés no chão", absf(h - m.vida.tornozelo) < 0.02); print("MEDE tornozelo ", h, " de ", m.vida.tornozelo)
+	acao("cadeira", "sentar"); var salto := 0.0; var antes := m.position; var senta := false; var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < 40000 and not (m.pose == "sentar" and m.etapa == "" and senta):
+		await get_tree().process_frame; senta = senta or m.etapa == "senta"; salto = maxf(salto, m.position.distance_to(antes) / maxf(get_process_delta_time(), 0.008)); antes = m.position
+	ok("sentou com transição", senta and m.atual == "Sitting_Idle" or m.atual == "Sitting_Enter"); ok("sem teleporte ao sentar", salto < 8.0); print("MEDE maior velocidade ", salto); ver(m.position.x, m.position.z, 5.0, 0.4, m.rotation.y + 0.7, 0.8); await foto("n1", 20)
+	j.rede.enviar({"t": "cancelar", "id": j.eu.fila[0].id if j.eu.fila else 0}); ok("levantou", await ate(func(): return m.pose != "sentar" and m.etapa == "", 6))
+	acao("fogao", "cozinhar"); ok("cozinhando", await ate(func(): return m.vida.gesto == "cozinha", 40)); await get_tree().create_timer(2.0).timeout
+	var mao: Vector3 = m.vida.onde.hand_r; var d: float = mao.distance_to(m.objetos_mao.panela.global_position); ok("mão na panela", d < 0.32); print("MEDE mão a ", d); ver(m.position.x, m.position.z, 4.5, 0.5, m.rotation.y + 1.9, 0.9); await foto("n2", 20)
