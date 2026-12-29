@@ -1,0 +1,11 @@
+{
+ "carros": {
+  "teimosa":{"nome":"Teimosa","desc":"Usada, barulhenta e fiel. Anda, que é o que importa.","preco":650,"vmax":8.5,"acel":3.2,"gasto":1.25,"lugares":4,"forma":{"comp":3.3,"larg":1.52,"corpo":0.5,"cabine":[-0.78,0.36],"teto":0.58,"estilo":"fechado","redondo":0.1}},
+  "joaninha":{"nome":"Joaninha","desc":"Compacta e econômica, cabe em qualquer vaga.","preco":1400,"vmax":10.5,"acel":4.2,"gasto":0.7,"lugares":4,"forma":{"comp":3.1,"larg":1.56,"corpo":0.52,"cabine":[-0.86,0.5],"teto":0.62,"estilo":"fechado","redondo":0.2}},
+  "cabrita":{"nome":"Cabrita","desc":"Jipe sem capota. Não perde o ritmo na grama.","preco":2400,"vmax":10.5,"acel":5,"gasto":1.1,"lugares":4,"grama":0.95,"forma":{"comp":3.4,"larg":1.64,"corpo":0.62,"cabine":[-0.8,0.3],"teto":0.5,"estilo":"aberto","redondo":0.05,"roda":0.38}},
+  "tropeira":{"nome":"Tropeira","desc":"Picape de caçamba funda, boa de estrada de terra.","preco":2700,"vmax":11,"acel":4.6,"gasto":1.15,"lugares":2,"grama":0.8,"forma":{"comp":3.8,"larg":1.66,"corpo":0.62,"cabine":[-0.2,0.42],"teto":0.6,"estilo":"cacamba","redondo":0.07,"roda":0.36}},
+  "caramujo":{"nome":"Caramujo","desc":"Van alta e folgada para levar a turma toda.","preco":3100,"vmax":10,"acel":3.8,"gasto":1.1,"lugares":6,"forma":{"comp":3.8,"larg":1.68,"corpo":0.7,"cabine":[-0.94,0.8],"teto":0.72,"estilo":"fechado","redondo":0.14}},
+  "andorinha":{"nome":"Andorinha","desc":"Conversível baixo e ligeiro, para sentir o vento.","preco":5200,"vmax":15,"acel":7.5,"gasto":1.3,"lugares":2,"forma":{"comp":3.7,"larg":1.62,"corpo":0.5,"cabine":[-0.44,0.18],"teto":0.4,"estilo":"aberto","redondo":0.2}}
+ },
+ "pinturas": ["#d8432f","#f0e6d2","#2f6f73","#e2ae3f","#4b5d86","#7f9f4d","#e08aa0","#33383f"]
+}

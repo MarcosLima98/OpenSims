@@ -1,0 +1,12 @@
+{
+ "categorias": {"descanso":"Descanso","cozinha":"Cozinha","banho":"Banho","lazer":"Lazer","jardim":"Jardim","decoracao":"Decoração"},
+ "pisos": {
+  "madeira":{"nome":"Madeira","cor":"#b98352"},
+  "ladrilho":{"nome":"Ladrilho","cor":"#d9e2dc"},
+  "barro":{"nome":"Barro","cor":"#c46a4a"},
+  "pedra":{"nome":"Pedra","cor":"#a7a49b"},
+  "azulejo":{"nome":"Azulejo","cor":"#6fa8b8"}
+ },
+ "tintas": ["#f3e6cc","#e8a87c","#7fb7a6","#d96c5f","#8fa9d0","#e9c25b"],
+ "precos": {"parede":12,"porta":40,"janela":30,"piso":4,"pintura":2}
+}

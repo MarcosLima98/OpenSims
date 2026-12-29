@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from servidor import fichas
+from servidor.mundo import VERSAO
 from servidor.servir import vigiar
 from opensim import Cidade, ler_endereco, trazer_dados
 
@@ -35,7 +36,7 @@ class TestPrograma(unittest.TestCase):
                 self.assertEqual(urllib.request.urlopen("http://127.0.0.1:8437/").status, 200)
                 c.desligar()
                 self.assertFalse(c.fio.is_alive())
-                self.assertEqual(json.loads(arq.read_text())["versao"], 2)
+                self.assertEqual(json.loads(arq.read_text())["versao"], VERSAO)
 
     def test_personagens_do_nome_antigo_continuam(self):
         with tempfile.TemporaryDirectory() as d:

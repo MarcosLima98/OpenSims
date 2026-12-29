@@ -61,6 +61,8 @@ class Sala:
             if m and self.con.get(m.id) is ws:
                 del self.con[m.id]
                 self.v.sair(m)
+                for s in self.w.sistemas.values():
+                    s.saiu(m)
                 self.todos(["saiu", m.id])
                 log.info("%s saiu", m.nome)
             ws.fechar()
@@ -90,6 +92,8 @@ class Sala:
         self.todos(["mor", m.publico()])
         self.con[m.id] = ws
         w = self.w
+        for s in w.sistemas.values():
+            s.chegou(m)
         ws.enviar(js(["mundo", {
             "voce": m.id, "token": token, "minuto": w.minuto,
             "lotes": [w.lote_publico(l) for l in w.lotes.values()],
@@ -97,6 +101,7 @@ class Sala:
             "carros": [c.publico() for c in w.carros.values()],
             "moradores": [x.publico() for x in w.moradores.values() if x.online],
             "pos": [self._pos(x) for x in w.moradores.values() if x.online],
+            "sis": {s.nome: p for s in w.sistemas.values() if (p := s.publico()) is not None},
             "eu": painel(self.v, m)}]))
         log.info("%s entrou", m.nome)
         return m
@@ -150,6 +155,9 @@ class Sala:
         elif t == "casa_aberta" and m.casa is not None:
             w.lotes[m.casa].aberta = p.get("v") is True
             w.sujo_lotes.add(m.casa)
+        elif isinstance(t, str) and t in w.pedidos:
+            s = w.pedidos[t]
+            getattr(s, s.pedidos[t])(m, p)
         else:
             raise Erro("Pedido inválido.")
         self._eu(m)
@@ -168,7 +176,7 @@ class Sala:
     @staticmethod
     def _pos(m):
         return [m.id, round(m.x, 2), round(m.y, 2), round(m.z, 2), round(m.rot, 2), m.pose, m.icone,
-                m.carro[0] if m.carro else 0, m.carro[1] if m.carro else 0]
+                m.carro[0] if m.carro else 0, m.carro[1] if m.carro else 0, m.andar]
 
     def passo(self, dt):
         w, v = self.w, self.v

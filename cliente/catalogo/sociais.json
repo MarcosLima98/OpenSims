@@ -1,0 +1,16 @@
+{
+ "sociais": {
+  "conversar":{"nome":"Conversar","icone":"💬","dur":18,"rel":5,"nec":{"companhia":20,"lazer":4},"min":-100},
+  "piada":{"nome":"Contar uma piada","icone":"😄","dur":8,"rel":7,"falha":0.25,"nec":{"companhia":10,"lazer":9},"min":-60},
+  "elogiar":{"nome":"Elogiar","icone":"🌼","dur":6,"rel":6,"falha":0.12,"nec":{"companhia":8},"min":-40},
+  "fofocar":{"nome":"Fofocar da vizinhança","icone":"🤫","dur":14,"rel":6,"nec":{"companhia":15,"lazer":8},"min":12},
+  "presentear":{"nome":"Dar um presente (10 pitangas)","icone":"🎁","dur":6,"rel":14,"custo":10,"nec":{"companhia":8},"min":-100},
+  "dancar_junto":{"nome":"Dançar junto","icone":"🪩","dur":20,"rel":9,"pede":true,"pose":"dancar","nec":{"companhia":18,"lazer":26},"min":18},
+  "abracar":{"nome":"Abraçar","icone":"🤗","dur":5,"rel":8,"pede":true,"nec":{"companhia":18},"min":30},
+  "provocar":{"nome":"Provocar","icone":"😤","dur":6,"rel":-10,"nec":{"companhia":4,"lazer":5},"min":-100},
+  "convidar_morar":{"nome":"Convidar para morar junto","icone":"🏡","dur":6,"rel":10,"pede":true,"so_jogador":true,"nec":{"companhia":10},"min":15},
+  "caso":{"nome":"Contar um causo","icone":"📜","dur":16,"rel":8,"falha":0.15,"hab":"prosa","nec":{"companhia":14,"lazer":12},"min":5},
+  "conselho":{"nome":"Pedir um conselho","icone":"🫱","dur":12,"rel":7,"nec":{"companhia":16},"min":25},
+  "desculpar":{"nome":"Pedir desculpas","icone":"🕊️","dur":8,"rel":12,"max":0,"nec":{"companhia":6},"min":-100}
+ }
+}
