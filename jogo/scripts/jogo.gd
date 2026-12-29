@@ -369,10 +369,10 @@ func _falta(c: Dictionary) -> String: return "faltam pitangas" if c.get("custo",
 func _menu_objeto(px: Vector2, o: Dictionary) -> void:
 	var l = []
 	for k in cat.objetos[o.tipo].acoes:
-		var c: Dictionary = cat.acoes[k]; if c.has("estado") and c.estado[0] != o.est: continue
+		var c: Dictionary = cat.acoes[k]; if c.get("estado", [""])[0] != o.est and (c.has("estado") or o.est == "quebrado"): continue
 		l.append({"nome": c.nome, "nota": "rende pitangas" if c.has("paga") else "custa %d" % c.custo if c.has("custo") else "", "nao": _falta(c), "faz": func(): rede.enviar({"t": "acao", "tipo": "obj", "acao": k, "alvo": o.id})})
 	for p in partes: p.no_objeto(o, l)
-	var est: String = {"plantado": ", crescendo", "regado": ", crescendo rápido", "maduro": ", pronto para colher"}.get(o.est, ""); ui.abrir(px, cat.objetos[o.tipo].nome + est, l)
+	var est: String = {"plantado": ", crescendo", "regado": ", crescendo rápido", "maduro": ", pronto para colher", "quebrado": ", com defeito"}.get(o.est, ""); ui.abrir(px, cat.objetos[o.tipo].nome + est, l)
 func _menu_pessoa(px: Vector2, g: Dictionary) -> void:
 	var l = []; for p in partes: p.na_pessoa(g, l)
 	ui.abrir(px, g.nome, l)

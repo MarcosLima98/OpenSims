@@ -72,6 +72,7 @@ static func _junta(ns: Array) -> Node3D:
 
 static func _novo(tipo: String, ic: int, est: String) -> Node3D:
 	var P = Moveis.pronto; var k = cor(ic); var h = k.to_html(false); var c: Dictionary = cat.objetos.get(tipo, {})
+	if est == "quebrado": return _junta([[_novo(tipo, ic, ""), 0, 0, 0], [Perigo.defeito(c.h), 0, 0, 0]])
 	if c.has("modelo"): return de_mod(c.modelo, k)
 	match tipo:
 		"cama": return Moveis.cama(0.86, 1.86, "pano:" + h, "pano:" + k.lightened(0.45).to_html(false))
@@ -105,6 +106,9 @@ static func _novo(tipo: String, ic: int, est: String) -> Node3D:
 		"cerca": return Verde.arbusto(24, Vector3(1.05, 0.9, 0.55), Color("48703a"))
 		"poste": return Rua.poste()
 		"lago": return Moveis.lago()
+		"sujeira": return Perigo.sujeira(ic)
+		"fogo": return Perigo.fogo()
+		"alarme": return Perigo.alarme(h)
 		"vitrine": return _junta([[_desenhar(pecas[tipo], k), 0, 0, 0], [Carro.new().do_catalogo(cat.carros.andorinha, Color(cat.pinturas[maxi(ic, 0)])), 0, 0.08, 0]])
 	var ch = tipo + ("|" + est if est and pecas.has(tipo + "|" + est) else "|vazio" if tipo == "canteiro" else "")
 	if pecas.has(ch): return _desenhar(pecas[ch], k, tipo in ["rede", "saco"])

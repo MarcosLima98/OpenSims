@@ -121,7 +121,13 @@ func _aguas(x0: float, x1: float, z0: float, z1: float, cor: String) -> void:
 # ---------- objetos ----------
 func por_objeto(o: Array) -> void:
 	tirar_objeto(int(o[0])); var n = Objetos.criar(o[1], int(o[6]), o[7]); var t = Objetos.lugar(o[1], o[2], o[3], int(o[4])); add_child(n); n.transform = t; var d = cobertos.has(Vector2i(int(o[2]), int(o[3])))
-	n.position.y = altura(t.origin.x, t.origin.z); objetos[int(o[0])] = {"id": int(o[0]), "tipo": o[1], "x": int(o[2]), "z": int(o[3]), "rot": int(o[4]), "cor": int(o[6]), "est": o[7], "andar": int(o[8]), "no": n, "dentro": d}; n.visible = dentro_vis or not d
+	n.position.y = altura(t.origin.x, t.origin.z) + (_topo(int(o[2]), int(o[3])) if o[1] == "fogo" else 0.0); objetos[int(o[0])] = {"id": int(o[0]), "tipo": o[1], "x": int(o[2]), "z": int(o[3]), "rot": int(o[4]), "cor": int(o[6]), "est": o[7], "andar": int(o[8]), "no": n, "dentro": d}; n.visible = dentro_vis or not d
+
+## Altura do móvel que ocupa o quadrado, para o fogo aparecer por cima dele.
+func _topo(x: int, z: int) -> float:
+	var r := 0.0
+	for q in objetos.values(): var t = Objetos.tamanho(q.tipo, q.rot); if x >= q.x and z >= q.z and x < q.x + t.x and z < q.z + t.y and not cat.objetos[q.tipo].get("passa", false): r = maxf(r, minf(cat.objetos[q.tipo].h * 0.85, 1.3))
+	return r
 
 func tirar_objeto(id: int) -> void: if objetos.has(id): objetos[id].no.queue_free(); objetos.erase(id)
 

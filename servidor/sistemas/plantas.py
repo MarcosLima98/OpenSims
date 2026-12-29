@@ -89,6 +89,8 @@ class Plantas(Sistema):
         meus = [o for o in w.objetos.values() if o.lote == lote.id]
         if any(o.uso for o in meus):
             raise Erro("Alguém está usando um móvel da casa agora.")
+        if any(o.tipo == "fogo" for o in meus):
+            raise Erro("Apague o fogo primeiro.")
         for q in w.moradores.values():
             if q.online and not q.carro and lote.contem(*q.quadrado()):
                 lugares[q] = (q.x, q.z, q.y)

@@ -126,7 +126,9 @@ class Vida(Transito, Carreira):
         est = CAT["acoes"][acao].get("estado")
         if est and o.est.get("f") != est[0]:
             raise Erro({"vazio": "O canteiro já está plantado.", "plantado": "Não precisa regar agora.",
-                        "maduro": "Ainda não está no ponto de colher."}[est[0]])
+                        "maduro": "Ainda não está no ponto de colher."}.get(est[0], "Não precisa fazer isso agora."))
+        for s in self.w.sistemas.values():
+            s.pode_usar(m, o, acao)
 
     def cancelar(self, m, id):
         for t in m.fila:
@@ -194,6 +196,11 @@ class Vida(Transito, Carreira):
         else:
             self.avisar(quem, f"{m.nome} não quis agora.")
             self.cancelar(quem, t.id)
+
+    def avisar_casa(self, lote, texto):
+        for m in self.w.gente(lote):
+            if m.online:
+                self.avisar(m, texto)
 
     # ---------- relógio ----------
     def passo(self, dt):
@@ -394,6 +401,8 @@ class Vida(Transito, Carreira):
             w.mexer(m, g)
             self.avisar(m, f"Você vendeu por {g} pitangas.")
         self._concluir(m, t)
+        for s in w.sistemas.values():
+            s.usou(m, o, t.acao)
 
     def _nec(self, m, efeitos, fator):
         for n, v in efeitos.items():

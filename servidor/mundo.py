@@ -387,6 +387,25 @@ class Mundo:
     def gente(self, lote):
         return [m for m in self.moradores.values() if m.casa == lote]
 
+    def habitadas(self):
+        """Casas com algum jogador dentro do jogo agora. As outras ficam paradas no tempo."""
+        return {m.casa for m in self.moradores.values() if m.online and not m.npc and m.casa is not None}
+
+    def deixar(self, lote, tipo, x, z, cor=0):
+        """Põe algo solto no chão, como sujeira ou fogo. Pode ficar por cima de móveis."""
+        o = Objeto(self.novo_id(), tipo, x, z, 0, lote.id, cor)
+        self.objetos[o.id] = o
+        self.novos_obj.add(o.id)
+        return o
+
+    def sumir(self, o):
+        """Tira um objeto da cidade sem pagar nada por ele."""
+        del self.objetos[o.id]
+        self.novos_obj.discard(o.id)
+        self.fora_obj.add(o.id)
+        if not o.cat.get("passa"):
+            self.refazer()
+
     def por_token(self, token):
         if not isinstance(token, str) or not token:
             return None
@@ -405,7 +424,7 @@ class Mundo:
             raise Erro("Não cabe no seu lote.")
         if o.cat.get("passa"):
             for outro in self.objetos.values():
-                if outro.id != ignorar and outro.cat.get("passa") and set(outro.quadrados()) & set(qs):
+                if outro.id != ignorar and outro.cat.get("passa") and not outro.cat.get("solto") and set(outro.quadrados()) & set(qs):
                     raise Erro("Já tem algo nesse lugar.")
             return
         if any(self.bloq.get(q) not in (None, ignorar) for q in qs):
@@ -422,6 +441,8 @@ class Mundo:
         o = self.objetos.get(id) if isinstance(id, int) else None
         if not o or o.lote != self._meu_lote(m).id:
             raise Erro("Esse objeto não é da sua casa.")
+        if o.cat.get("solto"):
+            raise Erro("Isso não dá para mover nem vender.")
         if o.uso:
             raise Erro("Alguém está usando isso agora.")
         return o

@@ -236,8 +236,8 @@ $('#v-sair').onclick = () => enviar({ t: 'sair_carro' }); $('#v-buzina').onclick
 $('#v-abastecer').onclick = () => { const c = meuCarro(); if (c) enviar({ t: 'carro', op: 'abastecer', id: c.id }); };
 const faltaDinheiro = c => c.custo && j.eu.dinheiro < c.custo ? 'faltam pitangas' : '';
 function menuObjeto(px, py, o) {
-  const ACABOU = { vazio: 'Terra vazia', plantado: 'Crescendo', regado: 'Regado, crescendo rápido', maduro: 'Pronto para colher' };
-  abrirMenu(px, py, cat.objetos[o.tipo].nome, ACABOU[o.est] || '', cat.objetos[o.tipo].acoes.filter(a => !cat.acoes[a].estado || cat.acoes[a].estado[0] === o.est)
+  const ACABOU = { vazio: 'Terra vazia', plantado: 'Crescendo', regado: 'Regado, crescendo rápido', maduro: 'Pronto para colher', quebrado: 'Com defeito' };
+  abrirMenu(px, py, cat.objetos[o.tipo].nome, ACABOU[o.est] || '', cat.objetos[o.tipo].acoes.filter(a => cat.acoes[a].estado ? cat.acoes[a].estado[0] === o.est : o.est !== 'quebrado')
     .map(a => { const c = cat.acoes[a]; return { icone: c.icone, nome: c.nome, nota: c.paga ? 'rende pitangas' : c.custo ? `custa ${c.custo}` : '', nao: faltaDinheiro(c), faz: () => enviar({ t: 'acao', tipo: 'obj', acao: a, alvo: o.id }) }; }));
 }
 function menuPessoa(px, py, m) {

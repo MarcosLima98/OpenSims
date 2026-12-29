@@ -127,6 +127,7 @@ func soltar(px: Vector2) -> void:
 	ini = Vector2.INF; pega = []
 func _escolher(px: Vector2) -> void:
 	var o: Dictionary = jogo.objeto_em(px, true); if not o: return
+	if jogo.cat.objetos[o.tipo].get("solto", false): ui.aviso("Feche a reforma e clique para cuidar disso."); return
 	var c: Dictionary = jogo.cat.objetos[o.tipo]; var op = func(d: Dictionary): jogo.rede.enviar(d.merged({"t": "construir", "id": o.id}))
 	ui.abrir(px, c.nome, [{"nome": "Mover", "faz": func(): rot = o.rot; ferramenta({"f": "por", "tipo": o.tipo, "mover": o.id, "cor": o.cor})}, {"nome": "Girar", "faz": func(): op.call({"op": "mover", "x": o.x, "z": o.z, "rot": (o.rot + 1) % 4})}, {"nome": "Vender", "nota": "+%d" % roundi(c.preco * 0.7), "faz": func(): op.call({"op": "vender"})}])
 func tecla(k: Key) -> void:

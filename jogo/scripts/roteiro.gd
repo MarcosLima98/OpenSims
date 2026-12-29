@@ -79,6 +79,17 @@ func prontas() -> void:
 	var nome := "Teste %d" % randi(); Planta.guardar(pl._casa_atual(), nome); var minha: Array = Planta.todas().filter(func(p): return p.nome == nome); ok("guardou a casa", minha.size() == 1 and minha[0].objetos.size() == n)
 	var pr: Dictionary = Planta.todas().filter(func(p): return p.nome == "Quintal")[0]; pl.ver(pr); await foto("p4", 4); ui_fecha(); pl.trocar(pr); ok("trocou de casa", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == pr.objetos.size(), 6)); await foto("p5", 10)
 	pl.trocar(minha[0]); ok("voltou à casa guardada", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == n, 6)); DirAccess.remove_absolute(ProjectSettings.globalize_path(minha[0].arq)); atalho(KEY_Z); ok("desfez a troca", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == pr.objetos.size(), 6)); j.obra.fechar()
+func cuidados() -> void:
+	await entrar(); j.ui._aba("Casa"); var l: Dictionary = j.lotes[j.eu.casa]; var os: Dictionary = j.cidade.lotes[l.id].objetos; await ate(func(): return j.eu.sis.contas != null, 3); await foto("k1", 8)
+	ok("veio com fogo, sujeira e defeito", ["fogo", "sujeira"].all(func(t): return os.values().any(func(o): return o.tipo == t)) and os.values().any(func(o): return o.est == "quebrado"))
+	var alvo := func(t: String) -> Dictionary: var r := os.values().filter(func(o): return o.tipo == t); return r[0] if r else {}
+	var f: Dictionary = alvo.call("fogo"); ver(f.x - 2.0, f.z - 0.5, 9, 0.85); await get_tree().create_timer(1.0).timeout; await foto("k2", 6); j.seguir = false
+	j.rede.enviar({"t": "pagar_conta"}); ok("pagou a conta", await ate(func(): return j.eu.sis.contas.divida == 0 and not j.eu.sis.contas.cortada, 5)); j.rede.enviar({"t": "faxina"}); ok("chamou a faxina", await ate(func(): return j.eu.sis.limpeza.vindo, 5))
+	for i in 12:
+		f = alvo.call("fogo"); if f.is_empty(): break
+		var fid: int = f.id; j.rede.enviar({"t": "acao", "tipo": "obj", "acao": "apagar", "alvo": fid}); await ate(func(): return not os.has(fid), 12)
+	ok("apagou o fogo", await ate(func(): return alvo.call("fogo").is_empty() and not j.eu.sis.perigos.fogo, 4))
+	ok("faxina limpou", await ate(func(): return alvo.call("sujeira").is_empty(), 30)); var q: Array = os.values().filter(func(o): return o.est == "quebrado"); var i: int = q[0].id; j.rede.enviar({"t": "acao", "tipo": "obj", "acao": "reparar", "alvo": i}); ok("consertou", await ate(func(): return os[i].est == "", 60)); await foto("k3", 6)
 func ui_fecha() -> void: j.ui.fechar_janela()
 func tecla_unica(k: Key) -> void: for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = ap; Input.parse_input_event(e)
 func atalho(k: Key) -> void:

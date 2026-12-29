@@ -47,6 +47,12 @@ class Sistema:
     def construiu(self, m, lote, antes, depois):
         """Um morador mudou a casa. antes e depois vêm de Mundo.retrato()."""
 
+    def pode_usar(self, m, o, acao):
+        """Confere o uso de um objeto. Recusa com Erro."""
+
+    def usou(self, m, o, acao):
+        """Um morador terminou de usar um objeto."""
+
     # ---------- jogadores ----------
     def chegou(self, m):
         """O jogador entrou na cidade."""
