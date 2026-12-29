@@ -90,6 +90,15 @@ func cuidados() -> void:
 		var fid: int = f.id; j.rede.enviar({"t": "acao", "tipo": "obj", "acao": "apagar", "alvo": fid}); await ate(func(): return not os.has(fid), 12)
 	ok("apagou o fogo", await ate(func(): return alvo.call("fogo").is_empty() and not j.eu.sis.perigos.fogo, 4))
 	ok("faxina limpou", await ate(func(): return alvo.call("sujeira").is_empty(), 30)); var q: Array = os.values().filter(func(o): return o.est == "quebrado"); var i: int = q[0].id; j.rede.enviar({"t": "acao", "tipo": "obj", "acao": "reparar", "alvo": i}); ok("consertou", await ate(func(): return os[i].est == "", 60)); await foto("k3", 6)
+func quintal() -> void:
+	await entrar(); j.obra.abrir(); var l: Dictionary = j.lotes[j.eu.casa]; var n: int = l.paredes.size(); var z: float = l.z + (12.0 if l.norte else 1.0)
+	j.obra.aba = "estrutura"; j.obra.ferramenta({"f": "cerca"}); await foto("q1", 4)
+	var risca := func(f: Dictionary, a: Vector2, b: Vector2) -> void: j.obra.ferramenta(f); j.obra.g = a; j.obra.apertar(); j.obra.g = b; j.obra.soltar(Vector2.ZERO)
+	risca.call({"f": "cerca", "cor": 0}, Vector2(l.x + 7, z - 0), Vector2(l.x + 14, z)); risca.call({"f": "cerca", "cor": 0}, Vector2(l.x + 7, z), Vector2(l.x + 7, z + 3)); risca.call({"f": "mureta", "cor": 0}, Vector2(l.x + 7, z + 3), Vector2(l.x + 14, z + 3)); ok("cercou", await ate(func(): return j.lotes[l.id].paredes.size() == n + 17, 6))
+	risca.call({"f": "portao"}, Vector2(l.x + 7.05, z + 1.5), Vector2(l.x + 7.05, z + 1.5)); ok("abriu o portão", await ate(func(): return j.lotes[l.id].paredes.any(func(p): return p[3] == 6), 5))
+	var np: int = j.lotes[l.id].pisos.size(); var px: int = l.x + 5; var pz: int = l.z + (0 if l.norte else 13)      # o fundo do lote é livre
+	risca.call({"f": "piso", "piso": "piscina"}, Vector2(px + 0.5, pz + 0.5), Vector2(px + 3.5, pz + 2.5)); ok("fez a piscina", await ate(func(): return j.lotes[l.id].pisos.size() > np, 5)); j.obra.fechar(); ver(px + 2, pz + 1.5, 10, 0.7, 2.9 if l.norte else 0.3); await get_tree().create_timer(1.5).timeout; await foto("q2", 8)
+	j.rede.enviar({"t": "nadar", "x": px + 1, "z": pz + 1}); ok("nadou", await ate(func(): return j.gente[j.voce].no.pose == "nadar", 25)); j.seguir = true; j.dist = 6; j.incl = 0.6; await get_tree().create_timer(2.5).timeout; await foto("q3", 6); await get_tree().create_timer(3.0).timeout; await foto("q4", 6)
 func ui_fecha() -> void: j.ui.fechar_janela()
 func tecla_unica(k: Key) -> void: for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = ap; Input.parse_input_event(e)
 func atalho(k: Key) -> void:

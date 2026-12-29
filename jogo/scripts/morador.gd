@@ -2,7 +2,7 @@ class_name Morador extends Node3D
 ## Alguém da cidade, com a aparência escolhida e os movimentos que o servidor manda.
 const CORPOS := ["Esguio", "Médio", "Robusto"]; const CABELOS := ["Curto", "Black power", "Bagunçado", "Coque", "Comprido", "Careca", "Tranças", "Rabo de cavalo"]; const ROUPAS := ["Camiseta", "Macacão", "Camisa listrada", "Jaqueta", "Social", "Suéter"]; const ACESSORIOS := ["Nada", "Óculos", "Chapéu", "Brincos"]
 const BASES := {"Zuleica Prado": 0, "Téo Marimbondo": 1, "Nadir Campos": 0, "Iracy Monteiro": 0, "Dario Nogueira": 1, "Lila Sampaio": 0, "Osvaldo Reis": 1}
-const POSES := {"parado": "Idle", "andar": "Walk", "usar": "Interact", "sentar": "Sitting_Idle", "deitar": "LayToIdle", "agachar": "Farm_Harvest", "dancar": "Dance", "tocar": "Tocar", "ler": "Ler", "conversar": "Idle_Talking", "digitar": "Digitar", "martelar": "Martelar", "treinar": "Punch_Jab", "pescar": "Pescar", "banho": "Banho", "dirigir": "Driving", "carona": "Sitting_Idle"}
+const POSES := {"parado": "Idle", "andar": "Walk", "usar": "Interact", "sentar": "Sitting_Idle", "deitar": "LayToIdle", "agachar": "Farm_Harvest", "dancar": "Dance", "tocar": "Tocar", "ler": "Ler", "conversar": "Idle_Talking", "digitar": "Digitar", "martelar": "Martelar", "treinar": "Punch_Jab", "pescar": "Pescar", "banho": "Banho", "nadar": "Jog_Fwd", "dirigir": "Driving", "carona": "Sitting_Idle"}
 # textura do conjunto por base e roupa: [arquivo, claridade de cima, claridade de baixo]
 const CONJ := [[["female_casualsuit01", 0.31, 0.4], ["male_worksuit01", 0.95, 0.5], ["male_casualsuit03", 0.3, 0.4], ["male_casualsuit05", 0.27, 0.4], ["female_elegantsuit01", 0.3, 0.29]], [["male_casualsuit06", 0.81, 0.4], ["male_worksuit01", 0.95, 0.5], ["male_casualsuit03", 0.3, 0.4], ["male_casualsuit05", 0.27, 0.4], ["male_elegantsuit01", 0.17, 0.16]]]
 const FIOS := [["short03", "afro01", "messy", "Hair_bun_brown", "long01", "", "trancas", "ponytail01"], ["short02", "afro01", "short01", "Hair_bun_brown", "long01", "", "trancas", "ponytail01"]]
@@ -98,8 +98,10 @@ func passo(dt: float, chao: Callable, eu: bool) -> void:
 		match pose:
 			"sentar": position = Vector3(p.x, y + para.y - 0.46, p.z) + f * 0.42
 			"deitar": position = Vector3(p.x, y + para.y + 0.1, p.z) + f * DEITA.z; position.y += DEITA.y
+			"nadar": position = Vector3(p.x, lerpf(position.y, -1.08 + sin(tempo * 2.2) * 0.04, 1 - exp(-dt * 5)), p.z) - Vector3(sin(rotation.y), 0, cos(rotation.y)) * 0.3
 			_: position = Vector3(p.x, lerpf(position.y, y + (para.y if pose == "banho" else 0.0), 1 - exp(-dt * 14)), p.z)
-	var ps = pose if not carro else ("dirigir" if assento == 0 else "carona"); tocar(POSES.get(ps, "Idle"), 0.28, 1.75 if ps == "andar" else 1.0); _na_mao(ps if not carro else "")
+	rotation.x = lerp_angle(rotation.x, 0.3 if pose == "nadar" and not carro else 0.0, 1 - exp(-dt * 6))
+	var ps = pose if not carro else ("dirigir" if assento == 0 else "carona"); tocar(POSES.get(ps, "Idle"), 0.28, 1.75 if ps == "andar" else 0.45 if ps == "nadar" else 1.0); _na_mao(ps if not carro else "")
 	pisca -= dt; if pisca < -0.16: pisca = randf_range(1.6, 5.0)
 	var v = {"piscar": 1.0 if pose == "deitar" else sin(clampf(-pisca / 0.16, 0, 1) * PI), "falar": maxf(0, sin(tempo * 11) * 0.5 + sin(tempo * 17.3) * 0.4) if pose == "conversar" else 0.0, "sorrir": 0.75 if pose in ["conversar", "dancar"] else clampf((humor - 45) / 60, 0, 0.5), "triste": clampf((38 - humor) / 30, 0, 0.8), "surpresa": 0.0}
 	for n in ["rosto", "olhos", "cilios", "sobrancelha", "dentes"]:

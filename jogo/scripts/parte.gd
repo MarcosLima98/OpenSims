@@ -28,6 +28,8 @@ func painel(_p: VBoxContainer) -> void: pass
 func no_objeto(_o: Dictionary, _itens: Array) -> void: pass
 func na_pessoa(_g: Dictionary, _itens: Array) -> void: pass
 func no_carro(_c: Dictionary, _itens: Array) -> void: pass
+## Clicou no chão, em x e z.
+func no_chao(_x: float, _z: float, _itens: Array) -> void: pass
 func no_menu(_botoes: Container) -> void: pass
 
 # ---------- reforma ----------

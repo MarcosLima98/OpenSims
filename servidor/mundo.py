@@ -19,13 +19,17 @@ HABS = list(CAT["habilidades"])
 
 LARG, PROF = CAT["mapa"]["larg"], CAT["mapa"]["prof"]   # tamanho da cidade em quadrados de 1 m
 LOTE_L, LOTE_P = 14, 16
-PAREDE, PORTA, JANELA = 1, 2, 3
+PAREDE, PORTA, JANELA = 1, 2, 3               # 4 é o pedido de pintar
+CERCA, PORTAO, MURETA = 5, 6, 7               # baixos: não fecham cômodo nem ganham telhado
+MUROS = {PAREDE: "parede", PORTA: "porta", JANELA: "janela", CERCA: "cerca", PORTAO: "portao", MURETA: "mureta"}   # tipo -> preço
+ABERTOS = (None, PORTA, PORTAO)               # por onde se passa a pé
+AGUA = -1                                     # em Mundo.bloq, no lugar do id de um objeto
 CORES_APARENCIA = re.compile(r"^#[0-9a-f]{6}$")
 VERSAO = 3
 # Versão de cada parte da cidade salva. Para mudar uma, aumente o número e ponha em CONVERSORES[parte, versão antiga]
 # uma função que recebe o arquivo inteiro e o deixa no formato seguinte. As partes não dependem umas das outras.
-FORMATOS = {"lotes": 1, "objetos": 1, "moradores": 1, "carros": 1}
-CONVERSORES = {}
+FORMATOS = {"lotes": 2, "objetos": 1, "moradores": 1, "carros": 1}
+CONVERSORES = {("lotes", 1): lambda d: None}  # 2: cercas, portões, muretas e piscinas; os lotes antigos já servem
 MAX_CARROS = 2                 # por casa
 
 
@@ -37,6 +41,10 @@ def inteiro(v, lo, hi):
     if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
         raise Erro("Pedido inválido.")
     return v
+
+
+def preco_piso(tipo):
+    return CAT["pisos"][tipo].get("preco", CAT["precos"]["piso"])
 
 
 def limpar_texto(t, maximo):
@@ -237,6 +245,10 @@ class Mundo:
             if not o.cat.get("passa"):
                 for q in o.quadrados():
                     self.bloq[q] = o.id
+        for l in self.lotes.values():
+            for q, t in l.pisos.items():
+                if CAT["pisos"][t].get("agua"):
+                    self.bloq[q] = AGUA
         self.muros = {a: v[0] for l in self.lotes.values() for a, v in l.paredes.items()}
 
     def livre(self, x, z):
@@ -244,7 +256,7 @@ class Mundo:
             and (x, z) not in self.bloq_carro
 
     def passa(self, x, z, dx, dz):
-        return self.muros.get(aresta(x, z, dx, dz)) in (None, PORTA)
+        return self.muros.get(aresta(x, z, dx, dz)) in ABERTOS
 
     def rota(self, inicio, destinos):
         return buscar(inicio, destinos, self.livre, self.passa)
@@ -504,7 +516,23 @@ class Mundo:
         o, x, z = a
         q = self.bloq.get((x, z))
         if q is not None and q == self.bloq.get((x - 1, z) if o == "v" else (x, z - 1)):
-            raise Erro("Tem um móvel no caminho da parede.")
+            raise Erro("A parede não pode cortar a piscina." if q == AGUA else "Tem um móvel no caminho da parede.")
+
+    def conferir_agua(self, lote, pisos):
+        """Piscina nova precisa de lugar livre, e a antiga só sai sem ninguém dentro."""
+        agua = lambda t: bool(t and CAT["pisos"][t].get("agua"))
+        mudou = {q for q, t in pisos.items() if agua(t) != agua(lote.pisos.get(q))}
+        if any(p.online and p.quadrado() in mudou for p in self.moradores.values()):
+            raise Erro("Tem alguém aí.")
+        novas = {q for q in mudou if agua(pisos[q])}
+        if not novas:
+            return
+        if any(o.lote == lote.id and novas & set(o.quadrados()) for o in self.objetos.values()):
+            raise Erro("Tem um móvel no lugar da piscina.")
+        todas = novas | {q for q, t in lote.pisos.items() if agua(t)}
+        for x, z in novas:
+            if any((x + dx, z + dz) in todas and aresta(x, z, dx, dz) in lote.paredes for dx, dz in ORTO):
+                raise Erro("A parede não pode cortar a piscina.")
 
     def _construir(self, m, lote, p):
         op = p.get("op")
@@ -536,7 +564,7 @@ class Mundo:
             raise Erro("Pedido inválido.")
 
     def _paredes(self, m, lote, p):
-        tipo = inteiro(p.get("tipo"), 0, 4)   # 0 derruba, 4 só pinta
+        tipo = inteiro(p.get("tipo"), 0, 7)   # 0 derruba, 4 só pinta
         cor = inteiro(p.get("cor", 0), 0, len(CAT["tintas"]) - 1)
         lista = p.get("lista")
         if not isinstance(lista, list) or not 1 <= len(lista) <= 64:
@@ -559,8 +587,12 @@ class Mundo:
                     custo += pr["pintura"]
             elif not atual or atual[0] != tipo:
                 self.conferir_muro(a)
+                if tipo in (PORTA, JANELA) and atual and atual[0] >= CERCA:
+                    raise Erro("Porta e janela só vão em paredes.")
+                if tipo == PORTAO and not (atual and atual[0] >= CERCA):
+                    raise Erro("Portão só vai em cercas e muretas.")
                 nova[a] = [tipo, atual[1] if atual else cor]
-                custo += (pr["parede"], pr["porta"], pr["janela"])[tipo - 1]
+                custo += pr[MUROS[tipo]]
         self.mexer(m, -custo)
         for a, v in nova.items():
             if v is None:
@@ -584,7 +616,8 @@ class Mundo:
             if lote.pisos.get(q) != tipo:
                 qs.add(q)
         if tipo:
-            self.mexer(m, -CAT["precos"]["piso"] * len(qs))
+            self.mexer(m, -preco_piso(tipo) * len(qs))
+        self.conferir_agua(lote, {q: tipo for q in qs})
         for q in qs:
             if tipo:
                 lote.pisos[q] = tipo
@@ -632,7 +665,7 @@ class Mundo:
         antigas = [f"{p}{tem[p]}" for p in FORMATOS if tem[p] < FORMATOS[p]] \
             + [f"{n}{partes[n]['versao']}" for n, s in self.sistemas.items() if n in partes and partes[n]["versao"] < s.versao]
         if velha < VERSAO or antigas:         # guarda a cidade como estava antes de converter
-            copia = self.arquivo.with_suffix("." + "-".join([f"v{velha}", *antigas]) + ".json")
+            copia = self.arquivo.with_suffix("." + "-".join([f"v{velha}", *(antigas if velha == VERSAO else [])]) + ".json")
             if not copia.exists():
                 copia.write_bytes(self.arquivo.read_bytes())
         for p, v in tem.items():

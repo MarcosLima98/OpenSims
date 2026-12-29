@@ -107,6 +107,8 @@ func lote_em(x: float, z: float) -> Lote:
 	for l: Lote in lotes.values(): if x >= l.dados.x and x < l.dados.x + 14 and z >= l.dados.z and z < l.dados.z + 16: return l
 	return null
 
+func na_agua(x: float, z: float) -> bool: var l = lote_em(x, z); return l != null and cat.pisos.get(l.forro_de.get(Vector2i(floori(x), floori(z)), ""), {}).get("agua", false)
+
 func altura(x: float, z: float) -> float:
 	var l = lote_em(x, z); if l: return l.altura(x, z)
 	return 0.09 if na_rua(x, z, 3.0) and not na_rua(x, z, 2.0) else 0.0

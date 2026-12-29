@@ -1,6 +1,6 @@
 """Incêndio e roubo. Só acontecem com alguém da casa no jogo, nunca nos primeiros dias, e a família pode desligar."""
-from ..caminho import ORTO, aresta
-from ..mundo import PORTA, Erro
+from ..caminho import ORTO
+from ..mundo import AGUA, Erro
 from ..vida import nivel
 from . import Sistema
 
@@ -88,8 +88,8 @@ class Perigos(Sistema):
         onde = {(o.x, o.z) for o in focos}
         for x, z in list(onde):
             if len(onde) < MAX_FOGO and sorte.random() < ESPALHA:
-                viz = [(x + dx, z + dz) for dx, dz in ORTO if w.muros.get(aresta(x, z, dx, dz)) in (None, PORTA)]
-                viz = [q for q in viz if q not in onde and lote.contem(*q)]
+                viz = [(x + dx, z + dz) for dx, dz in ORTO if w.passa(x, z, dx, dz)]
+                viz = [q for q in viz if q not in onde and lote.contem(*q) and w.bloq.get(q) != AGUA]
                 if viz:
                     q = sorte.choice(viz)
                     onde.add(q)

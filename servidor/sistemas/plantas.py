@@ -1,5 +1,5 @@
 """Copiar cômodos e trocar a casa por uma pronta. A planta vem do jogador e é conferida e cobrada aqui."""
-from ..mundo import CAT, LOTE_L, LOTE_P, Erro, Objeto, inteiro
+from ..mundo import CAT, LOTE_L, LOTE_P, MUROS, Erro, Objeto, inteiro, preco_piso
 from . import Sistema
 
 MAX_OBJ = 120
@@ -38,17 +38,20 @@ class Plantas(Sistema):
                     if o not in ("h", "v"):
                         raise Erro("Essa planta não vale.")
                     a = (o, x0 + inteiro(x, 0, LOTE_L), z0 + inteiro(z, 0, LOTE_P))
-                    v = [inteiro(tipo, 1, 3), inteiro(cor, 0, 99)]
+                    v = [inteiro(tipo, 1, 7), inteiro(cor, 0, 99)]
+                    if v[0] not in MUROS:
+                        raise Erro("Essa planta não vale.")
                     if v[1] >= len(CAT["tintas"]):
                         v[1] = 0
                     if not lote.contem_aresta(*a):
                         raise Erro("Não cabe no seu lote.")
                     tem = lote.paredes.get(a)
                     if not tem or tem[0] != v[0]:
-                        custo += (pr["parede"], pr["porta"], pr["janela"])[v[0] - 1]
+                        custo += pr[MUROS[v[0]]]
                     elif tem != v:
                         custo += pr["pintura"]
                     lote.paredes[a] = v
+                chao = {}
                 for x, z, tipo in pisos:
                     q = (x0 + inteiro(x, 0, LOTE_L), z0 + inteiro(z, 0, LOTE_P))
                     if not lote.contem(*q):
@@ -56,8 +59,10 @@ class Plantas(Sistema):
                     if not isinstance(tipo, str) or tipo not in CAT["pisos"]:
                         fora += 1
                     elif lote.pisos.get(q) != tipo:
-                        lote.pisos[q] = tipo
-                        custo += pr["piso"]
+                        chao[q] = tipo
+                        custo += preco_piso(tipo)
+                w.conferir_agua(lote, chao)
+                lote.pisos.update(chao)
                 w.refazer()
                 for a in lote.paredes:
                     w.conferir_muro(a)

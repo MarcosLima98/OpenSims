@@ -363,7 +363,8 @@ func clicar(px: Vector2) -> void:
 	if a.has("obj"): return _menu_objeto(px, a.obj)
 	var g = _chao(px); if g == Vector2.INF or g.x < 0 or g.y < 0 or g.x >= cidade.LARG or g.y >= cidade.PROF: return
 	var l = cidade.lote_em(g.x, g.y); var nome: String = l.dados.nome if l else "Gramado"; if not l and cidade.na_rua(g.x, g.y, 3.0): var r: Array = cat.mapa.ruas.duplicate(); r.sort_custom(func(p, q): return absf(p - g.y) < absf(q - g.y)); nome = cat.mapa.nomes.get(str(int(r[0])), "Rua")
-	ui.abrir(px, nome, [{"nome": "Ir até aqui", "faz": func(): rede.enviar({"t": "andar", "x": floori(g.x), "z": floori(g.y)})}])
+	var itens = [] if cidade.na_agua(g.x, g.y) else [{"nome": "Ir até aqui", "faz": func(): rede.enviar({"t": "andar", "x": floori(g.x), "z": floori(g.y)})}]; for p in partes: p.no_chao(g.x, g.y, itens)
+	if itens: ui.abrir(px, nome, itens)
 
 func _falta(c: Dictionary) -> String: return "faltam pitangas" if c.get("custo", 0) > eu.dinheiro else ""
 func _menu_objeto(px: Vector2, o: Dictionary) -> void:

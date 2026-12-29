@@ -272,7 +272,7 @@ function pintarObra() {
     if (obra.f === 'pintar') corAtual = obra.cor;
     dica = { parede: 'Arraste em linha reta para erguer paredes.', porta: 'Clique em uma parede para abrir uma porta.', janela: 'Clique em uma parede para abrir uma janela.', derrubar: 'Clique ou arraste sobre as paredes para derrubar.', pintar: 'Clique ou arraste sobre as paredes para pintar.' }[obra.f] || 'O telhado aparece sozinho sobre cômodos fechados.';
   } else if (abaObra === 'pisos') {
-    itens = [...Object.entries(cat.pisos).map(([k, p]) => b(obra.piso === k, am(p.cor), p.nome, P.piso, { f: 'piso', piso: k })), b(obra.f === 'piso' && !obra.piso, am('#86b35c'), 'Tirar piso', null, { f: 'piso', piso: null })];
+    itens = [...Object.entries(cat.pisos).map(([k, p]) => b(obra.piso === k, am(p.cor), p.nome, p.preco ?? P.piso, { f: 'piso', piso: k })), b(obra.f === 'piso' && !obra.piso, am('#86b35c'), 'Tirar piso', null, { f: 'piso', piso: null })];
     dica = 'Arraste para cobrir uma área.';
   } else {
     itens = Object.entries(cat.objetos).filter(([, o]) => o.cat === abaObra && !o.publico).map(([k, o]) => b(obra.tipo === k, el('img', { src: miniaturas[k], alt: '' }), o.nome, o.preco, { f: 'por', tipo: k, cor: obra.cor || 0 }));

@@ -1,7 +1,7 @@
 class_name Lote extends Casa
 ## Um lote da cidade montado a partir dos dados do servidor: pisos, paredes, portas, janelas, telhado e objetos.
 const LOTE_L := 14; const LOTE_P := 16; const ALTURA := 2.6
-var dados := {}; var cobertos = {}; var forro_de = {}; var objetos = {}; var dentro_vis = true; var malha_piso: Node3D; var grama: Node3D; var regrama = false
+var dados := {}; var cobertos = {}; var forro_de = {}; var objetos = {}; var dentro_vis = true; var malha_piso: Node3D; var grama: Node3D; var regrama = false; var cercas: Node3D
 static var cat := {}
 
 static func de_piso(t: String) -> String: return {"madeira": "taco", "ladrilho": "granilite", "barro": "ceramica", "pedra": "piso:c9bda8", "azulejo": "azulejo"}.get(t, "piso:" + str(cat.pisos.get(t, {"cor": "#a7a49b"}).cor).substr(1))
@@ -11,14 +11,14 @@ func _limpar(n: Node) -> void: if n: n.queue_free()
 func atualizar(d: Dictionary) -> void:
 	dados = d; piso_y = 0.05; vidro = "vidro" if d.vago else "vidro_aceso"
 	for p in paredes: p.no.queue_free(); for e in p.extras: if is_instance_valid(e) and not e.has_meta("obj"): e.queue_free()
-	paredes.clear(); _limpar(malha_piso); _limpar(telhado); telhado = Node3D.new(); add_child(telhado); _limpar(grama); grama = null; regrama = true
-	_cobrir(); _pisos(); _paredes(); _telhado()
+	paredes.clear(); _limpar(malha_piso); _limpar(cercas); _limpar(telhado); telhado = Node3D.new(); add_child(telhado); _limpar(grama); grama = null; regrama = true
+	_cobrir(); _pisos(); _paredes(); _cercas(); _telhado()
 	for o in objetos.values(): o.dentro = cobertos.has(Vector2i(o.x, o.z))
 	dentro_vis = not dentro_vis; mostrar_dentro(not dentro_vis)
 
 ## Quadrados fechados por paredes: os que não alcançam a borda do lote.
 func _cobrir() -> void:
-	var muro = {}; for p in dados.paredes: muro["%s,%d,%d" % [p[0], p[1], p[2]]] = true
+	var muro = {}; for p in dados.paredes: if p[3] < 5: muro["%s,%d,%d" % [p[0], p[1], p[2]]] = true
 	var x0 = int(dados.x); var z0 = int(dados.z); var fora = {}; var f = [Vector2i(x0 - 1, z0 - 1)]; fora[f[0]] = true
 	while f:
 		var c: Vector2i = f.pop_back()
@@ -33,17 +33,44 @@ func altura(x: float, z: float) -> float: var q = Vector2i(floori(x), floori(z))
 
 func _pisos() -> void:
 	var m = Malha.new(); forro_de.clear(); var por = {}
-	for p in dados.pisos: forro_de[Vector2i(p[0], p[1])] = p[2]; por.get_or_add(p[2], []).append(Vector2i(p[0], p[1]))
+	var agua = {}; for p in dados.pisos: if cat.pisos.get(p[2], {}).get("agua", false): agua[Vector2i(p[0], p[1])] = true
+	for p in dados.pisos: forro_de[Vector2i(p[0], p[1])] = p[2]; if not agua.has(Vector2i(p[0], p[1])): por.get_or_add(p[2], []).append(Vector2i(p[0], p[1]))
 	for t in por: _retangulos(por[t], func(a: Vector2i, w: int, h: int): m.quad(de_piso(t), Vector3(a.x, 0.05, a.y), Vector3(a.x + w, 0.05, a.y), Vector3(a.x + w, 0.05, a.y + h), Vector3(a.x, 0.05, a.y + h), Vector3.UP, Vector2(a.x, a.y)))
+	_piscina(m, agua)
 	var nus = cobertos.keys().filter(func(q): return not forro_de.has(q))
 	_retangulos(nus, func(a: Vector2i, w: int, h: int): m.quad("concreto", Vector3(a.x, 0.045, a.y), Vector3(a.x + w, 0.045, a.y), Vector3(a.x + w, 0.045, a.y + h), Vector3(a.x, 0.045, a.y + h), Vector3.UP, Vector2(a.x, a.y)))
 	var tem = {}; for q in forro_de: tem[q] = true
 	for q in cobertos: tem[q] = true
+	for q in agua: tem.erase(q)
 	for q: Vector2i in tem:                         # beirada do piso
 		for v in [[Vector2i(1, 0), Vector3(1, 0, 0)], [Vector2i(-1, 0), Vector3(-1, 0, 0)], [Vector2i(0, 1), Vector3(0, 0, 1)], [Vector2i(0, -1), Vector3(0, 0, -1)]]:
-			if tem.has(q + v[0]): continue
+			if tem.has(q + v[0]) or agua.has(q + v[0]): continue
 			var c = Vector3(q.x + 0.5, 0, q.y + 0.5) + v[1] * 0.5; var l: Vector3 = Vector3(v[1].z, 0, v[1].x) * 0.5; m.quad("concreto", c - l - Vector3(0, 0.05, 0), c + l - Vector3(0, 0.05, 0), c + l + Vector3(0, 0.05, 0), c - l + Vector3(0, 0.05, 0), v[1])
 	malha_piso = m.no("pisos", false); add_child(malha_piso)
+
+## Água na altura do gramado, com uma borda de pedra em volta. O fundo não aparece: a água é escura.
+func _piscina(m: Malha, agua: Dictionary) -> void:
+	_retangulos(agua.keys(), func(a: Vector2i, w: int, h: int): m.quad("agua:3f9db0", Vector3(a.x, 0.035, a.y), Vector3(a.x + w, 0.035, a.y), Vector3(a.x + w, 0.035, a.y + h), Vector3(a.x, 0.035, a.y + h), Vector3.UP, Vector2(a.x, a.y)))
+	for q: Vector2i in agua:
+		for v in [[Vector2i(1, 0), Vector3(1, 0, 0)], [Vector2i(-1, 0), Vector3(-1, 0, 0)], [Vector2i(0, 1), Vector3(0, 0, 1)], [Vector2i(0, -1), Vector3(0, 0, -1)]]:
+			if agua.has(q + v[0]): continue
+			var d: Vector3 = v[1]; var c = Vector3(q.x + 0.5, 0.045, q.y + 0.5) + d * 0.42; m.caixa("pedra", c, Vector3(1.0, 0.09, 0.16) if d.x == 0 else Vector3(0.16, 0.09, 1.0), 0.012); m.caixa("azulejo", c - d * 0.09 - Vector3(0, 0.01, 0), Vector3(1.0, 0.05, 0.02) if d.x == 0 else Vector3(0.02, 0.05, 1.0), 0.0)
+
+## Cercas de ripas, portões entreabertos e muretas.
+func _cercas() -> void:
+	var m = Malha.new(); var postes = {}
+	for p in dados.paredes:
+		if p[3] < 5: continue
+		var deitado: bool = p[0] == "h"; var base = Transform3D(Basis.IDENTITY if deitado else Basis(Vector3.UP, -PI / 2), Vector3(p[1], altura(p[1] + 0.5, p[2] + 0.5) * 0.5, p[2])); var tinta = Color(cat.tintas[p[4]] if p[4] < cat.tintas.size() else cat.tintas[0])
+		if p[3] == 7:
+			var cal = "cal:" + tinta.lerp(Color("cdb79a"), 0.18).to_html(false); m.caixa(cal, Vector3(0.5, 0.35, 0), Vector3(1.0 + ESP, 0.7, ESP), 0.004, -1, base); m.caixa("concreto", Vector3(0.5, 0.73, 0), Vector3(1.0 + ESP + 0.06, 0.07, ESP + 0.08), 0.012, -1, base); continue
+		var mad = "verniz:" + tinta.lerp(Color("f4ead5"), 0.35).to_html(false)
+		for u in [0, 1]: var q: Vector3 = base * Vector3(u, 0, 0); if not postes.has(q): postes[q] = true; m.caixa(mad, q + Vector3(0, 0.5, 0), Vector3(0.09, 1.0, 0.09), 0.012, 1); m.caixa(mad, q + Vector3(0, 1.02, 0), Vector3(0.12, 0.04, 0.12), 0.012, 1)
+		var t = base * Transform3D(Basis(Vector3.UP, 1.05), Vector3(0.06, 0, 0)) if p[3] == 6 else base; var ini = 0.0 if p[3] == 6 else 0.05; var comp = 0.88 if p[3] == 6 else 0.9
+		for y in [0.28, 0.72]: m.caixa(mad, Vector3(ini + comp / 2, y, 0), Vector3(comp, 0.07, 0.03), 0.005, 0, t)
+		for i in 5: var alto = 0.86 + (0.05 if p[3] == 6 else 0.0) * sin(PI * (i + 0.5) / 5.0); m.caixa(mad, Vector3(ini + comp * (i + 0.5) / 5.0, 0.08 + alto / 2, 0.026), Vector3(0.095, alto, 0.022), 0.008, 1, t)
+		if p[3] == 6: m.caixa(mad, Vector3(ini + comp / 2, 0.5, -0.004), Vector3(0.96, 0.055, 0.024), 0.004, 0, t * Transform3D(Basis(Vector3.BACK, 0.46), Vector3(-0.17, 0.11, 0))); m.caixa("latao", Vector3(ini + comp - 0.05, 0.74, 0.045), Vector3(0.09, 0.025, 0.02), 0.006, 0, t)
+	cercas = m.no("cercas"); add_child(cercas)
 
 ## Junta quadrados iguais em retângulos, para desenhar menos.
 static func _retangulos(qs: Array, f: Callable) -> void:
@@ -59,7 +86,7 @@ static func _retangulos(qs: Array, f: Callable) -> void:
 
 func _paredes() -> void:
 	var linhas = {}
-	for p in dados.paredes: linhas.get_or_add([p[0], p[2] if p[0] == "h" else p[1]], []).append({"u": int(p[1] if p[0] == "h" else p[2]), "t": int(p[3]), "c": int(p[4])})
+	for p in dados.paredes: if p[3] < 5: linhas.get_or_add([p[0], p[2] if p[0] == "h" else p[1]], []).append({"u": int(p[1] if p[0] == "h" else p[2]), "t": int(p[3]), "c": int(p[4])})
 	for k in linhas:
 		var es: Array = linhas[k]; es.sort_custom(func(a, b): return a.u < b.u); var i = 0
 		while i < es.size():

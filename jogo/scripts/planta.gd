@@ -25,9 +25,10 @@ static func para_lote(p: Dictionary, norte: bool) -> Dictionary: return p if nor
 
 static func preco(p: Dictionary) -> int:
 	var c: Dictionary = Objetos.cat.precos; var r := 0
-	for a in p.paredes: r += int([0, c.parede, c.porta, c.janela][int(a[3])])
+	for a in p.paredes: r += int([0, c.parede, c.porta, c.janela, 0, c.cerca, c.portao, c.mureta][int(a[3])])
 	for o in p.objetos: r += int(Objetos.cat.objetos.get(o[0], {}).get("preco", 0))
-	return r + p.pisos.size() * int(c.piso)
+	for q in p.pisos: r += int(Objetos.cat.pisos.get(q[2], {}).get("preco", c.piso))
+	return r
 
 # ---------- arquivos ----------
 static func ler(arq: String) -> Dictionary:
@@ -36,7 +37,7 @@ static func ler(arq: String) -> Dictionary:
 	if not d.get("l") is float or not d.get("p") is float or d.l < 1 or d.p < 1 or d.l > 16 or d.p > 16: return {}
 	d = Rede.inteiros(d)
 	var inteiro = func(v: Variant) -> bool: return v is int
-	if not d.paredes.all(func(a): return a is Array and a.size() == 5 and a[0] in ["h", "v"] and a.slice(1).all(inteiro) and a[3] in [1, 2, 3]): return {}
+	if not d.paredes.all(func(a): return a is Array and a.size() == 5 and a[0] in ["h", "v"] and a.slice(1).all(inteiro) and a[3] in [1, 2, 3, 5, 6, 7]): return {}
 	if not d.pisos.all(func(a): return a is Array and a.size() == 3 and a[2] is String and a.slice(0, 2).all(inteiro)): return {}
 	if not d.objetos.all(func(a): return a is Array and a.size() == 5 and a[0] is String and a.slice(1).all(inteiro)): return {}
 	d["arq"] = arq; return d
@@ -60,4 +61,4 @@ class Desenho extends Control:
 		var k := minf(size.x / p.l, size.y / p.p); draw_set_transform((size - Vector2(p.l, p.p) * k) / 2, 0, Vector2(k, k)); draw_rect(Rect2(0, 0, p.l, p.p), Color("a9bd8a"))
 		for q in p.pisos: draw_rect(Rect2(q[0], q[1], 1.02, 1.02), Color(Objetos.cat.pisos.get(q[2], {"cor": "#a7a49b"}).cor).lightened(0.25))
 		for o in p.objetos: if Objetos.cat.objetos.has(o[0]): var t := Objetos.tamanho(o[0], int(o[3])); draw_rect(Rect2(o[1] + 0.12, o[2] + 0.12, t.x - 0.24, t.y - 0.24), Objetos.cor(int(o[4])) if Objetos.cat.objetos[o[0]].get("cat", "") != "jardim" else Color("5d8a4c"))
-		for a in p.paredes: var i := Vector2(a[1], a[2]); draw_line(i, i + (Vector2(1, 0) if a[0] == "h" else Vector2(0, 1)), [Color("22443c"), Color("22443c"), Color("d8a23f"), Color("7fb4c4")][int(a[3])], 0.26)
+		for a in p.paredes: var i := Vector2(a[1], a[2]); draw_line(i, i + (Vector2(1, 0) if a[0] == "h" else Vector2(0, 1)), [Color("22443c"), Color("22443c"), Color("d8a23f"), Color("7fb4c4"), Color("22443c"), Color("8a6a48"), Color("d8a23f"), Color("8d8a80")][int(a[3])], 0.26 if a[3] < 5 else 0.14)

@@ -84,6 +84,7 @@ class Reforma(Sistema):
 
     def _por(self, lote, p, lado):
         w = self.w
+        w.conferir_agua(lote, {q: v[lado] for q, v in p["pisos"].items()})
         vivos = {i: w.objetos.pop(i, None) for i in p["objetos"]}
         for guarda, parte in ((lote.paredes, "paredes"), (lote.pisos, "pisos")):
             for k, v in p[parte].items():
