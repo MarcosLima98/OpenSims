@@ -362,7 +362,7 @@ class Mundo:
             ap[c] = v
         return ap
 
-    def novo_morador(self, dados):
+    def novo_morador(self, dados, quem=None):
         """Confere a criação e põe a pessoa na cidade, ainda sem casa nem ficha."""
         if not isinstance(dados, dict):
             raise Erro("Dados inválidos.")
@@ -378,7 +378,7 @@ class Mundo:
             raise Erro("Escolha dois jeitos de ser.")
         m = Morador(self.novo_id(), nome, ap, tr)
         for s in self.sistemas.values():
-            s.nasceu(m, dados)
+            s.nasceu(m, dados, quem)
         self.moradores[m.id] = m
         return m
 

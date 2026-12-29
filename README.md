@@ -91,7 +91,7 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 ### 2. Vida e família
 
 - [x] Fases da vida, de bebê a idoso, com envelhecimento ajustável
-- [ ] Famílias, parentesco, árvore genealógica, namoro, casamento e separação
+- [x] Famílias, parentesco, árvore genealógica, namoro, casamento e separação
 - [ ] Gravidez, adoção, genética e criação dos filhos
 - [x] Controlar todos os moradores da casa
 - [ ] Morte, luto, herança e memórias que passam entre gerações
