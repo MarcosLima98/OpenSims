@@ -1,7 +1,7 @@
 extends Node3D
 ## O jogo: liga a cidade do servidor às telas, à câmera, aos moradores, aos carros e aos sons.
 var ui := Interface.new(); var rede = Rede.new(); var cidade: Cidade; var obra = Obra.new(); var direcao = Direcao.new(); var cam = Camera3D.new(); var sol = DirectionalLight3D.new(); var lua = DirectionalLight3D.new(); var amb = WorldEnvironment.new(); var ceu = ShaderMaterial.new()
-var cat := {}; var eu = {}; var gente = {}; var carros = {}; var lotes = {}; var voce = 0; var minuto = 600.0; var lugar = "local"; var previa: Morador; var na_cidade = false; var saindo = false; var proc = 0; var saida_visita: Dictionary = {}
+var cat := {}; var eu = {}; var gente = {}; var carros = {}; var lotes = {}; var voce = 0; var minuto = 1020.0; var lugar = "local"; var previa: Morador; var na_cidade = false; var saindo = false; var proc = 0; var saida_visita: Dictionary = {}
 var foco := Vector3(51, 1, 24); var giro = 0.5; var incl = 0.62; var dist = 18.0; var seguir = true; var por_fora = false; var cam_livre = 0.0; var arrasto = Vector2.ZERO; var girando = false; var clicou = Vector2.INF
 var dirigindo := false; var mandado = 0.0; var enviou = false; var qualidade = 1; var som_ligado = true; var tocadores = {}; var pisada = 0.0; var aro = MeshInstance3D.new(); var raiz_py = ""; var ajuste = ConfigFile.new(); var reapresentar = false
 var partes: Array[Parte] = []; var ficha := ""; var vez := ""; var caido := false
@@ -138,20 +138,14 @@ func _voltar(erro := "") -> void:
 	saindo = true; rede.fechar(); _parar_servidor(); esperando_visita = false; obra.fechar(); na_cidade = false; for g in gente.values(): g.no.queue_free()
 	for c in carros.values(): c.no.queue_free()
 	gente.clear(); carros.clear(); lotes.clear(); eu = {}; voce = 0; dirigindo = false; ui.volante.visible = false; ui.eu = {}; aro.visible = false; if cidade: cidade.queue_free(); cidade = null
-	minuto = 10 * 60; _cena_inicial(); ui.inicio(erro)
+	minuto = 17 * 60; _cena_inicial(); ui.inicio(erro)
 
-## Vista atrás da tela inicial e da criação: uma rua calma com dois moradores.
+## Vista atrás da tela inicial e da criação. O cenário fica em cena_inicial.gd.
 var cenario: Node3D
 func _cena_inicial() -> void:
-	if cenario: return
-	cenario = Node3D.new(); add_child(cenario); var chao = MeshInstance3D.new(); var pl = PlaneMesh.new(); pl.size = Vector2(500, 500); chao.mesh = pl; var mc = ShaderMaterial.new(); mc.shader = load("res://sombras/chao.gdshader"); mc.set_shader_parameter("ruido", Verde.ruido()); chao.material_override = mc; chao.position.y = -0.03; cenario.add_child(chao)
-	var c = Casa.new().montar(); c.position = Vector3(-3.4, 0, -10.5); cenario.add_child(c); cenario.add_child(Rua.montar(1.4, 120)); cenario.add_child(Verde.gramado(Vector2(30, 12), func(p): return p.z < 1.35 and p.z > -3.1 and absf(p.x + 5.0) > 0.95, 24000, Vector3(0, 0, -4)))
-	var m = Malha.new(); for k in 6: m.caixa("concreto", Vector3(-5.0, 0.01, -2.3 + k * 0.68), Vector3(1.7, 0.09, 0.58), 0.025); cenario.add_child(m.no())
-	for q in [[3, Vector3(5.6, 0, -4.6), 6.5, Color("5d7f35"), Color.TRANSPARENT], [12, Vector3(-12.5, 0, -3.5), 6.0, Color("e3ac28"), Color("f7d667")], [8, Vector3(9, 0, -14), 7.5, Color("4f7434"), Color.TRANSPARENT]]: var t = Verde.arvore(q[0], q[2], q[3], q[4]); t.position = q[1]; cenario.add_child(t)
-	for k in 6: var b = Verde.arbusto(20 + k, Vector3(1.25, 0.75, 0.8), Color("557a39"), Color("d9785a") if k % 2 else Color.TRANSPARENT); b.position = Vector3(-2.6 + k * 0.95, 0, -2.75); cenario.add_child(b)
-	var p = Morador.new(); p.nome = "Lila Sampaio"; cenario.add_child(p); p.vestir({"base": 0, "corpo": 0, "cabelo": 3, "roupa": 5, "acess": 0, "pele": "#a06a48", "corcabelo": "#2e1a12", "corroupa": "#d8a23f", "corbaixo": "#3f7467"}); p.position = Vector3(1.35, 0.13, 2.4); p.rotation.y = 0.35; p.tocar("Idle_Talking", 0)
-	var r = Morador.new(); r.nome = "Téo Marimbondo"; cenario.add_child(r); r.vestir({"base": 1, "corpo": 1, "cabelo": 0, "roupa": 0, "acess": 0, "pele": "#8d5a3b", "corcabelo": "#1f1917", "corroupa": "#b9553a", "corbaixo": "#39424f"}); r.position = Vector3(2.35, 0.13, 2.6); r.rotation.y = -0.75; r.tocar("Idle_FoldArms", 0)
-	foco = Vector3(0.1, 1.15, 1.2); giro = 0.12; incl = 0.09; dist = 6.2
+	if not cenario: cenario = CenaInicial.new().montar(); add_child(cenario)
+	if previa: previa.queue_free(); previa = null; cenario.turma.map(func(n): n.visible = true)      # voltou da criação
+	foco = Vector3(-1.25, 1.5, -1.9); giro = 0.1; incl = 0.09; dist = 9.2
 
 # ---------- mensagens da cidade ----------
 func _chegou(t: String, a: Array) -> void:
