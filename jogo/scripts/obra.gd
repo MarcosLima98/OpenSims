@@ -33,7 +33,7 @@ func _esconder(id: int) -> void:
 func pintar() -> void:
 	var cat: Dictionary = jogo.cat; for c in abas_h.get_children() + itens.get_children(): c.queue_free()
 	var abas: Dictionary = cat.categorias.merged({"estrutura": "Paredes", "pisos": "Pisos"}); for k in abas: abas_h.add_child(ui.ficha(abas[k], k == aba, func(): aba = k; ferramenta({})))
-	abas_h.add_child(ui.ficha("Concluir", false, func(): fechar()))
+	jogo.parte("reforma").botoes(abas_h); abas_h.add_child(ui.ficha("Concluir", false, func(): fechar()))
 	var item = func(nome: String, preco: Variant, liga: bool, vis: Control, x: Dictionary):
 		var b = Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(98, 112); b.pressed.connect(func(): ferramenta({} if liga else x)); for e in ["normal", "hover", "pressed"]: var s = ui._fundo(); s.bg_color = Color("cfe0cf") if liga else Color("f1e7d0") if e == "normal" else Color("e8dabb"); s.set_border_width_all(3 if liga else 0); s.border_color = Tela.JADE; b.add_theme_stylebox_override(e, s)
 		var v = ui.vert(0); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 4; v.offset_right = -4; v.offset_top = 4; v.offset_bottom = -4; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); vis.mouse_filter = Control.MOUSE_FILTER_IGNORE; vis.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(vis)

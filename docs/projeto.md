@@ -63,6 +63,7 @@ Um recurso novo não precisa mexer em `sala.py`, `vida.py`, `mundo.py`, `jogo.gd
    | Atender a um pedido do jogador | `pedidos = {"pagar": "pagar"}` e o método `pagar(m, p)`, que confere tudo e recusa com `Erro` |
    | Rodar com o tempo | `passo(dt, minutos)` para a cidade e `viver(m, dt, minutos)` para cada morador |
    | Uma tarefa na fila do morador | `tarefas`, `pode`, `tarefa` e `soltar` |
+   | Saber que uma casa mudou | `construiu(m, lote, antes, depois)` |
    | Mostrar algo só ao jogador | `painel(m)`, que chega em `eu.sis.contas` |
    | Mostrar algo a todos | `publico()` para quem entra e `contar(dados)` quando muda |
 

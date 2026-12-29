@@ -1,7 +1,7 @@
 """Sistemas do jogo: cada arquivo desta pasta acrescenta regras sem mudar sala.py, vida.py ou mundo.py.
 
 Para criar um, ponha aqui um arquivo com uma classe que herda de Sistema. Ele é encontrado sozinho. O guia está em
-docs/projeto.md, e testes/test_sistemas.py tem um exemplo que usa todos os encaixes.
+docs/projeto.md, e reforma.py é um exemplo pequeno.
 """
 import importlib
 import pkgutil
@@ -43,6 +43,9 @@ class Sistema:
 
     def soltar(self, m, t):
         """Desfaz uma tarefa deste sistema que terminou ou foi cancelada."""
+
+    def construiu(self, m, lote, antes, depois):
+        """Um morador mudou a casa. antes e depois vêm de Mundo.retrato()."""
 
     # ---------- jogadores ----------
     def chegou(self, m):

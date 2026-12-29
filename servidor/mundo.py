@@ -425,8 +425,20 @@ class Mundo:
             raise Erro("Alguém está usando isso agora.")
         return o
 
+    def retrato(self, lote):
+        """Como a casa está agora, em valores que podem ser comparados e guardados."""
+        return {"dinheiro": lote.dinheiro, "paredes": {k: tuple(v) for k, v in lote.paredes.items()}, "pisos": dict(lote.pisos),
+                "objetos": {o.id: (o.tipo, o.x, o.z, o.rot, o.cor, o.andar, dict(o.est)) for o in self.objetos.values() if o.lote == lote.id}}
+
     def construir(self, m, p):
         lote = self._meu_lote(m)
+        antes = self.retrato(lote)
+        self._construir(m, lote, p)
+        depois = self.retrato(lote)
+        for s in self.sistemas.values():
+            s.construiu(m, lote, antes, depois)
+
+    def _construir(self, m, lote, p):
         op = p.get("op")
         if op in ("comprar", "mover"):
             x, z, rot = inteiro(p.get("x"), 0, LARG), inteiro(p.get("z"), 0, PROF), inteiro(p.get("rot"), 0, 3)
