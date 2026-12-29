@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import catalogo, sistemas
 from .caminho import FAIXA, ORTO, aresta, buscar
+from .formas import AMOSTRAS, FORMAS, celulas, lado, metros, torta
 
 RAIZ = Path(__file__).resolve().parent.parent
 CAT = catalogo.ler(RAIZ / "cliente" / "catalogo")
@@ -26,6 +27,7 @@ ABERTOS = (None, PORTA, PORTAO)               # por onde se passa a pé
 TELHADO = ("duas", 0, 1)
 PORAO, ULTIMO = -1, 2                        # andares que uma casa pode ter; 0 é o térreo
 BALANCO = 2                                  # quantos quadrados o andar de cima pode avançar além do cômodo de baixo
+MURO = -2                                     # idem, nos quadrados cortados por parede diagonal ou curva
 AGUA = -1                                     # em Mundo.bloq, no lugar do id de um objeto
 CORES_APARENCIA = re.compile(r"^#[0-9a-f]{6}$")
 VERSAO = 3
@@ -120,6 +122,8 @@ class Lote:
         return 0 <= x - self.x < 6 and 12 <= zl < LOTE_P
 
     def contem_aresta(self, o, x, z):
+        if torta(o):
+            return all(self.contem(*q) for q in celulas(o, x, z))
         lx, lz = (LOTE_L, LOTE_P - 1) if o == "v" else (LOTE_L - 1, LOTE_P)
         return self.x <= x <= self.x + lx and self.z <= z % FAIXA <= self.z + lz
 
@@ -290,7 +294,7 @@ class Mundo:
     # ---------- grade ----------
     def refazer(self):
         """Recalcula o que bloqueia a passagem."""
-        self.bloq = {}
+        self.bloq = {q: MURO for l in self.lotes.values() for a in l.paredes if torta(a[0]) for q in celulas(*a)}
         for o in self.objetos.values():
             if not o.cat.get("passa"):
                 for q in o.ocupa():
@@ -504,6 +508,8 @@ class Mundo:
         if not all(lote.contem(*q) for q in qs):
             raise Erro("Não cabe no seu lote.")
         if o.cat.get("passa"):
+            if any(self.bloq.get(q) == MURO for q in qs):
+                raise Erro("Tem uma parede no meio.")
             for outro in self.objetos.values():
                 if outro.id != ignorar and outro.cat.get("passa") and not outro.cat.get("solto") and set(outro.quadrados()) & set(qs):
                     raise Erro("Já tem algo nesse lugar.")
@@ -549,6 +555,7 @@ class Mundo:
         try:
             yield
             self.refazer()
+            self.conferir_tortas(lote)
             self.conferir_andares(lote)
         except Erro:
             lote.dinheiro = antes["dinheiro"]
@@ -584,25 +591,62 @@ class Mundo:
 
     def conferir_muro(self, a):
         o, x, z = a
+        if torta(o):                              # essas são conferidas no fim da obra, em conferir_tortas
+            return
         q = self.bloq.get((x, z))
-        if q is not None and q == self.bloq.get((x - 1, z) if o == "v" else (x, z - 1)):
+        if q not in (None, MURO) and q == self.bloq.get((x - 1, z) if o == "v" else (x, z - 1)):
             raise Erro("A parede não pode cortar a piscina." if q == AGUA else "Tem um móvel no caminho da parede.")
 
     @staticmethod
     def fechados(lote, andar):
-        """Quadrados do andar que as paredes fecham: os que não alcançam a borda do lote."""
+        """Quadrados do andar que as paredes fecham: os que não alcançam a borda do lote.
+
+        Um quadrado cortado por parede torta tem dois lados, e basta um deles estar fechado.
+        """
         base = FAIXA * andar
         muro = {a for a, v in lote.paredes.items() if v[0] < CERCA}
+        corte = {q: a for a in muro if torta(a[0]) for q in celulas(*a)}
         x0, z0, x1, z1 = lote.x - 1, lote.z - 1 + base, lote.x + LOTE_L, lote.z + LOTE_P + base
-        fora, f = {(x0, z0)}, [(x0, z0)]
+        parte = lambda q, p: lado(*corte[q], *p) if q in corte else None
+        fora, f = {(x0, z0, None)}, [(x0, z0, None)]
+        partes = {}
+        for x, z in corte:
+            for t in AMOSTRAS:
+                for p in ((x + t, z), (x + t, z + 1), (x, z + t), (x + 1, z + t)):
+                    partes.setdefault((x, z), set()).add(parte((x, z), p))
         while f:
-            x, z = f.pop()
+            x, z, s = f.pop()
             for dx, dz in ORTO:
                 q = (x + dx, z + dz)
-                if x0 <= q[0] <= x1 and z0 <= q[1] <= z1 and q not in fora and aresta(x, z, dx, dz) not in muro:
-                    fora.add(q)
-                    f.append(q)
-        return {(x, z) for x in range(x0 + 1, x1) for z in range(z0 + 1, z1) if (x, z) not in fora}
+                if not (x0 <= q[0] <= x1 and z0 <= q[1] <= z1) or aresta(x, z, dx, dz) in muro:
+                    continue
+                if (x, z) not in corte and q not in corte:
+                    novos = {None}
+                else:
+                    borda = [(x + max(dx, 0), z + t) if dx else (x + t, z + max(dz, 0)) for t in AMOSTRAS]
+                    novos = {parte(q, p) for p in borda if parte((x, z), p) == s}
+                for n in novos:
+                    if (*q, n) not in fora:
+                        fora.add((*q, n))
+                        f.append((*q, n))
+        return {(x, z) for x in range(x0 + 1, x1) for z in range(z0 + 1, z1)
+                if any((x, z, s) not in fora for s in partes.get((x, z), (None,)))}
+
+    def conferir_tortas(self, lote):
+        """Parede diagonal ou curva toma o quadrado inteiro: nada mais pode estar nele."""
+        cortados = [q for a in lote.paredes if torta(a[0]) for q in celulas(*a)]
+        if not cortados:
+            return
+        qs = set(cortados)
+        if len(qs) < len(cortados):
+            raise Erro("Já tem outra parede torta aí.")
+        if any(self.bloq.get(q) == AGUA for q in qs):
+            raise Erro("A parede não pode cortar a piscina.")
+        if any(self.bloq.get(q) != MURO for q in qs) or any(
+                o.lote == lote.id and qs & set(o.ocupa()) for o in self.objetos.values() if not o.cat.get("solto")):
+            raise Erro("Tem um móvel no caminho da parede.")
+        if any(p.online and not p.carro and p.quadrado() in qs for p in self.moradores.values()):
+            raise Erro("Tem alguém no caminho da parede.")
 
     def conferir_andares(self, lote):
         """O que está fora do térreo precisa de chão, apoio e escada para quem está lá."""
@@ -632,7 +676,8 @@ class Mundo:
             elif any(self.bloq.get((x, z + FAIXA)) == AGUA for x, z in pisos):
                 raise Erro("Não dá para cavar embaixo da piscina.")
             for o, x, z in lote.paredes:
-                if z // FAIXA == a and not {(x, z), (x - 1, z) if o == "v" else (x, z - 1)} & (pisos | self.degraus):
+                juntos = celulas(o, x, z) if torta(o) else ((x, z), (x - 1, z) if o == "v" else (x, z - 1))
+                if z // FAIXA == a and not set(juntos) & (pisos | self.degraus):
                     raise Erro("Faça o piso deste andar antes das paredes.")
             for o in objetos:
                 if o.andar == a and not set(o.quadrados()) <= pisos:
@@ -715,7 +760,7 @@ class Mundo:
         nova, custo = {}, 0
         pr = CAT["precos"]
         for a in lista:
-            if not isinstance(a, list) or len(a) != 3 or a[0] not in ("h", "v"):
+            if not isinstance(a, list) or len(a) != 3 or not isinstance(a[0], str) or a[0] not in FORMAS:
                 raise Erro("Pedido inválido.")
             a = (a[0], inteiro(a[1], 0, LARG), grade_z(a[2], 0, PROF))
             if not lote.contem_aresta(*a):
@@ -727,16 +772,18 @@ class Mundo:
             elif tipo == 4:
                 if atual and atual[1] != cor:
                     nova[a] = [atual[0], cor]
-                    custo += pr["pintura"]
+                    custo += pr["pintura"] * metros(a[0])
             elif not atual or atual[0] != tipo:
                 self.conferir_muro(a)
+                if tipo in (PORTA, PORTAO) and torta(a[0]):
+                    raise Erro("Porta e portão só vão em paredes retas.")
                 if tipo in (PORTA, JANELA) and atual and atual[0] >= CERCA:
                     raise Erro("Porta e janela só vão em paredes.")
                 if tipo == PORTAO and not (atual and atual[0] >= CERCA):
                     raise Erro("Portão só vai em cercas e muretas.")
                 nova[a] = [tipo, atual[1] if atual else cor]
-                custo += pr[MUROS[tipo]]
-        self.mexer(m, -custo)
+                custo += pr[MUROS[tipo]] * metros(a[0])
+        self.mexer(m, -round(custo))
         for a, v in nova.items():
             if v is None:
                 lote.paredes.pop(a)

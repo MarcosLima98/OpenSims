@@ -51,10 +51,10 @@ func pintar() -> void:
 	var am = func(c: Color) -> Control: var p = Panel.new(); p.custom_minimum_size = Vector2(52, 52); p.add_theme_stylebox_override("panel", ui._raio(c, 10)); return p
 	var P: Dictionary = cat.precos; dica.text = "Clique em um móvel da sua casa para mover, girar ou vender."
 	if aba == "estrutura":
-		for q in [["Parede", "parede", P.parede, Color(cat.tintas[0])], ["Porta", "porta", P.porta, Tela.JADE], ["Janela", "janela", P.janela, Color("a9c9ce")], ["Cerca", "cerca", P.cerca, Color("a98a5f")], ["Portão", "portao", P.portao, Color("8a6a48")], ["Mureta", "mureta", P.mureta, Color("b8b2a5")], ["Derrubar", "derrubar", null, Tela.BARRO]]: item.call(q[0], q[2], f.get("f") == q[1], am.call(q[3]), {"f": q[1]})
+		for q in [["Parede", "parede", P.parede, Color(cat.tintas[0])], ["Curva", "curva", P.parede, Color(cat.tintas[0]).darkened(0.12)], ["Porta", "porta", P.porta, Tela.JADE], ["Janela", "janela", P.janela, Color("a9c9ce")], ["Cerca", "cerca", P.cerca, Color("a98a5f")], ["Portão", "portao", P.portao, Color("8a6a48")], ["Mureta", "mureta", P.mureta, Color("b8b2a5")], ["Derrubar", "derrubar", null, Tela.BARRO]]: item.call(q[0], q[2], f.get("f") == q[1], am.call(q[3]), {"f": q[1]})
 		for k in cat.objetos: if cat.objetos[k].get("cat", "") == "estrutura": item.call(cat.objetos[k].nome, cat.objetos[k].preco, f.get("tipo", "") == k and not f.has("mover"), _foto(k), {"f": "por", "tipo": k})
 		for i in cat.tintas.size(): item.call("Pintar", P.pintura, f.get("f") == "pintar" and f.cor == i, am.call(Color(cat.tintas[i])), {"f": "pintar", "cor": i})
-		dica.text = {"parede": "Arraste em linha reta para erguer paredes.", "porta": "Clique em uma parede para abrir uma porta.", "janela": "Clique em uma parede para abrir uma janela.", "cerca": "Arraste em linha reta para cercar.", "portao": "Clique em uma cerca ou mureta para abrir um portão.", "mureta": "Arraste em linha reta para fazer uma mureta.", "derrubar": "Clique ou arraste sobre as paredes para derrubar.", "pintar": "Clique ou arraste sobre as paredes para pintar."}.get(f.get("f", ""), "O telhado aparece sozinho sobre cômodos fechados.")
+		dica.text = {"parede": "Arraste para erguer paredes, retas ou na diagonal.", "curva": "Arraste de uma ponta à outra da curva. R vira para o outro lado.", "porta": "Clique em uma parede para abrir uma porta.", "janela": "Clique em uma parede para abrir uma janela.", "cerca": "Arraste para cercar, em linha reta ou na diagonal.", "portao": "Clique em uma cerca ou mureta para abrir um portão.", "mureta": "Arraste para fazer uma mureta, reta ou na diagonal.", "derrubar": "Clique ou arraste sobre as paredes para derrubar.", "pintar": "Clique ou arraste sobre as paredes para pintar."}.get(f.get("f", ""), "O telhado aparece sozinho sobre cômodos fechados.")
 	elif aba == "pisos":
 		for k in cat.pisos: item.call(cat.pisos[k].nome, cat.pisos[k].get("preco", P.piso), f.get("piso", "") == k, am.call(Color(cat.pisos[k].cor)), {"f": "piso", "piso": k})
 		item.call("Tirar piso", null, f.get("f") == "piso" and f.piso == "", am.call(Color("7f9a4c")), {"f": "piso", "piso": ""}); dica.text = "Arraste para cobrir uma área."
@@ -90,22 +90,36 @@ func _foto(k: String) -> Control:
 	t.texture = fotos[k]; return t
 
 # ---------- geometria das ferramentas ----------
-func _perto(p: Vector2) -> Array: var fx = p.x - floorf(p.x); var fz = p.y - floorf(p.y); return ["v", roundi(p.x), floori(p.y)] if minf(fx, 1 - fx) < minf(fz, 1 - fz) else ["h", floori(p.x), roundi(p.y)]
+func _perto(p: Vector2) -> Array:
+	for w in lote().paredes: if Lote.torta(w[0]) and Lote.distancia(w[0], w[1], w[2], p) < 0.35: return [w[0], w[1], w[2]]
+	var fx = p.x - floorf(p.x); var fz = p.y - floorf(p.y); return ["v", roundi(p.x), floori(p.y)] if minf(fx, 1 - fx) < minf(fz, 1 - fz) else ["h", floori(p.x), roundi(p.y)]
 func _tem(a: Array) -> bool: return lote().paredes.any(func(p): return p[0] == a[0] and p[1] == a[1] and p[2] == a[2])
-func _no_lote(a: Array) -> bool: var l = lote(); return a[1] >= l.x and a[2] >= l.z and a[1] <= l.x + 14 - (1 if a[0] == "h" else 0) and a[2] <= l.z + 16 - (1 if a[0] == "v" else 0)
+func _no_lote(a: Array) -> bool:
+	var l = lote(); if Lote.torta(a[0]): return Lote.celulas(a[0], a[1], a[2]).all(func(q): return q.x >= l.x and q.y >= l.z and q.x < l.x + 14 and q.y < l.z + 16)
+	return a[1] >= l.x and a[2] >= l.z and a[1] <= l.x + 14 - (1 if a[0] == "h" else 0) and a[2] <= l.z + 16 - (1 if a[0] == "v" else 0)
 func _arestas() -> Array:
 	var r = []; var q: String = f.f; if q == "acabar": return []
 	if q in ["parede", "cerca", "mureta"]:
 		if ini == Vector2.INF: return []
 		var a = ini.round(); var b = g.round()
-		if absf(b.x - a.x) >= absf(b.y - a.y): for x in range(int(minf(a.x, b.x)), int(maxf(a.x, b.x))): r.append(["h", x, int(a.y)])
+		var d: Vector2 = (b - a).abs()
+		if minf(d.x, d.y) > 0.6 * maxf(d.x, d.y):            # perto de 45 graus: parede na diagonal
+			var s: Vector2 = (b - a).sign()
+			for i in int(minf(d.x, d.y)): r.append(["d" if s.x == s.y else "e", int(a.x + s.x * i) - (1 if s.x < 0 else 0), int(a.y + s.y * i) - (1 if s.y < 0 else 0)])
+		elif d.x >= d.y: for x in range(int(minf(a.x, b.x)), int(maxf(a.x, b.x))): r.append(["h", x, int(a.y)])
 		else: for z in range(int(minf(a.y, b.y)), int(maxf(a.y, b.y))): r.append(["v", int(a.x), z])
+	elif q == "curva":
+		if ini == Vector2.INF: return []
+		var a: Vector2 = ini.round(); var d: Vector2 = g - a; var n := clampi(roundi(maxf(absf(d.x), absf(d.y))), 2, 6); if maxf(absf(d.x), absf(d.y)) < 1.0: return []
+		var s := Vector2(-1 if d.x < 0 else 1, -1 if d.y < 0 else 1); var c := a + Vector2(0, s.y * n) if rot % 2 == 0 else a + Vector2(s.x * n, 0)
+		var k := Vector2i(Vector2(s.x, -s.y) if rot % 2 == 0 else Vector2(-s.x, s.y)); r = [["c%d%d" % [n, Lote.SINAIS.find(k)], int(c.x), int(c.y)]]
 	elif ini != Vector2.INF and q in ["derrubar", "pintar"]:
 		var a = _perto(g)
 		if _tem(a) and not a in pega: pega.append(a)
 		r = pega
-	else: var a = _perto(g); if lote().paredes.any(func(p): return p[0] == a[0] and p[1] == a[1] and p[2] == a[2] and (p[3] >= 5) == (q == "portao")): r = [a]
+	else: var a = _perto(g); if lote().paredes.any(func(p): return p[0] == a[0] and p[1] == a[1] and p[2] == a[2] and (p[3] >= 5) == (q == "portao")) and not (Lote.torta(a[0]) and q != "janela"): r = [a]
 	return r.filter(_no_lote).slice(0, 64)
+static func marcas_de(a: Array) -> Array: return Lote.tracos(a[0], a[1], a[2]).map(func(t): var d: Vector2 = t[1] - t[0]; var m: Vector2 = (t[0] + t[1]) / 2; return Transform3D(Basis(Vector3.UP, -d.angle()) * Basis.IDENTITY.scaled(Vector3(d.length(), 1.4, 0.24)), Vector3(m.x, 0.7, m.y)))
 func _quadrados() -> Array:
 	var l = lote(); var a = (ini if ini != Vector2.INF else g).floor(); var b = g.floor(); var r = []
 	for x in range(maxi(l.x, int(minf(a.x, b.x))), mini(l.x + 13, int(maxf(a.x, b.x))) + 1): for z in range(maxi(l.z, int(minf(a.y, b.y))), mini(l.z + 15, int(maxf(a.y, b.y))) + 1): r.append([x, z])
@@ -115,7 +129,7 @@ func _cabe(c: Vector2i) -> bool:
 	var l = lote(); var t = Objetos.tamanho(f.tipo, rot); var passa: bool = jogo.cat.objetos[f.tipo].get("passa", false); if c.x < l.x or c.y < l.z or c.x + t.x > l.x + 14 or c.y + t.y > l.z + 16: return false
 	var n: Lote = jogo.cidade.lotes[int(l.id)].nivel(jogo.andar_visto); for x in int(t.x): for y in int(t.y): if n.furos.has(c + Vector2i(x, y)): return false
 	for o in n.objetos.values(): if o.id != f.get("mover", 0) and jogo.cat.objetos[o.tipo].get("passa", false) == passa: var q = Objetos.tamanho(o.tipo, o.rot); if c.x < o.x + q.x and c.x + t.x > o.x and c.y < o.z + q.y and c.y + t.y > o.z: return false
-	return not l.paredes.any(func(p): return (p[1] > c.x and p[1] < c.x + t.x and p[2] >= c.y and p[2] < c.y + t.y) if p[0] == "v" else (p[2] > c.y and p[2] < c.y + t.y and p[1] >= c.x and p[1] < c.x + t.x))
+	return not l.paredes.any(func(p): return Lote.celulas(p[0], p[1], p[2]).any(func(q): return q.x >= c.x and q.y >= c.y and q.x < c.x + t.x and q.y < c.y + t.y) if Lote.torta(p[0]) else (p[1] > c.x and p[1] < c.x + t.x and p[2] >= c.y and p[2] < c.y + t.y) if p[0] == "v" else (p[2] > c.y and p[2] < c.y + t.y and p[1] >= c.x and p[1] < c.x + t.x))
 
 func _fantasma(k: String) -> void:
 	if k == chave: return
@@ -136,8 +150,8 @@ func _process(_dt: float) -> void:
 			if f.f == "piso": for q in _quadrados(): ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.96, 0.03, 0.96)), Vector3(q[0] + 0.5, 0.08, q[1] + 0.5)))
 			else:
 				if f.f == "derrubar": m.albedo_color = Color(0.85, 0.25, 0.18, 0.55)
-				for a in _arestas(): ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1.4, 0.24) if a[0] == "h" else Vector3(0.24, 1.4, 1)), Vector3(a[1] + (0.5 if a[0] == "h" else 0.0), 0.7, a[2] + (0.5 if a[0] == "v" else 0.0))))
-				if f.f in ["parede", "cerca", "mureta"]: ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.2, 0.7, 0.2)), Vector3(roundf(g.x), 0.35, roundf(g.y))))
+				for a in _arestas(): ts.append_array(marcas_de(a))
+				if f.f in ["parede", "curva", "cerca", "mureta"]: ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.2, 0.7, 0.2)), Vector3(roundf(g.x), 0.35, roundf(g.y))))
 	else: _fantasma("")
 	mm.instance_count = ts.size(); for i in ts.size(): mm.set_instance_transform(i, ts[i])
 
@@ -152,7 +166,7 @@ func soltar(px: Vector2) -> void:
 			var d = {"t": "construir", "op": "mover" if f.has("mover") else "comprar", "tipo": f.tipo, "x": c.x, "z": c.y, "andar": jogo.andar_visto, "rot": rot, "cor": cor}; if f.has("mover"): d["id"] = f.mover
 			jogo.rede.enviar(d); jogo.som("por"); if f.has("mover"): ferramenta({})
 		"piso": var l = _quadrados(); if l: jogo.rede.enviar({"t": "construir", "op": "pisos", "tipo": f.piso if f.piso else null, "lista": _subir(l, 1)}); jogo.som("por")
-		_: var l = _arestas(); if l: jogo.rede.enviar({"t": "construir", "op": "paredes", "tipo": {"parede": 1, "porta": 2, "janela": 3, "derrubar": 0, "pintar": 4, "cerca": 5, "portao": 6, "mureta": 7}[f.f], "cor": f.get("cor", 0), "lista": _subir(l, 2)}); jogo.som("por")
+		_: var l = _arestas(); if l: jogo.rede.enviar({"t": "construir", "op": "paredes", "tipo": {"parede": 1, "curva": 1, "porta": 2, "janela": 3, "derrubar": 0, "pintar": 4, "cerca": 5, "portao": 6, "mureta": 7}[f.f], "cor": f.get("cor", 0), "lista": _subir(l, 2)}); jogo.som("por")
 	ini = Vector2.INF; pega = []
 func _escolher(px: Vector2) -> void:
 	var o: Dictionary = jogo.objeto_em(px, true); if not o: return

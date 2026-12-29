@@ -62,7 +62,7 @@ func obra_marcas(m: StandardMaterial3D) -> Array:
 	if f == "copiar" and jogo.obra.ini != Vector2.INF: for q in jogo.obra._quadrados(): ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.96, 0.03, 0.96)), Vector3(q[0] + 0.5, 0.08, q[1] + 0.5)))
 	elif f == "colar" and mao:
 		var c := _canto(); vulto.position = Vector3(c.x, 0.06, c.y); if not _dentro(c): m.albedo_color = Color(0.85, 0.25, 0.18, 0.5)
-		for a in mao.paredes: var h: bool = a[0] == "h"; ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1.4, 0.2) if h else Vector3(0.2, 1.4, 1)), Vector3(c.x + a[1] + (0.5 if h else 0.0), 0.7, c.y + a[2] + (0.0 if h else 0.5))))
+		for a in mao.paredes: ts.append_array(jogo.obra.marcas_de([a[0], c.x + a[1], c.y + a[2]]))
 		for q in mao.pisos: ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.96, 0.03, 0.96)), Vector3(c.x + q[0] + 0.5, 0.08, c.y + q[1] + 0.5)))
 	return ts
 

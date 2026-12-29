@@ -56,18 +56,88 @@ func atualizar(d: Dictionary) -> void:
 	for o in objetos.values(): o.dentro = cobertos.has(Vector2i(o.x, o.z))
 	dentro_vis = not dentro_vis; mostrar_dentro(not dentro_vis)
 
-## Quadrados fechados por paredes: os que não alcançam a borda do lote.
+## Paredes tortas, com as mesmas contas de servidor/formas.py: "d" e "e" são as diagonais do quadrado, "cRQ" é um quarto de
+## círculo de raio R em volta do canto, no lado Q.
+const SINAIS := [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1), Vector2i(1, -1)]
+static func torta(o: String) -> bool: return o != "h" and o != "v"
+static func raio(o: String) -> int: return int(o[1])
+static func forma_vale(o: String) -> bool: return o in ["h", "v", "d", "e"] or (o.length() == 3 and o[0] == "c" and o[1] in "23456" and o[2] in "0123")
+static func celulas(o: String, x: int, z: int) -> Array:
+	if not torta(o): return [Vector2i(x, z)]
+	if o in ["d", "e"]: return [Vector2i(x, z)]
+	var r := raio(o); var s: Vector2i = SINAIS[int(o[2])]; var c := []
+	for i in r: for j in r: if Vector2(i, j).length() < r - 0.0001 and Vector2(i + 1, j + 1).length() > r + 0.0001: c.append(Vector2i(x + (i if s.x > 0 else -i - 1), z + (j if s.y > 0 else -j - 1)))
+	return c
+static func lado(o: String, x: int, z: int, p: Vector2) -> bool:
+	if o == "d": return p.x - x > p.y - z
+	if o == "e": return p.x - x + p.y - z < 1
+	return p.distance_to(Vector2(x, z)) < raio(o)
+static func metros(o: String) -> float: return 1.0 if not torta(o) else 1.4 if o in ["d", "e"] else ceilf(raio(o) * PI / 2)
+## Os pedaços retos com que a parede é desenhada: [começo, fim].
+static func tracos(o: String, x: int, z: int) -> Array:
+	var a := Vector2(x, z)
+	if o == "h": return [[a, a + Vector2(1, 0)]]
+	if o == "v": return [[a, a + Vector2(0, 1)]]
+	if o == "d": return [[a, a + Vector2(1, 1)]]
+	if o == "e": return [[a + Vector2(1, 0), a + Vector2(0, 1)]]
+	var r := raio(o); var n := r * 2; var pts := []; var s: Vector2i = SINAIS[int(o[2])]
+	for i in n + 1: var g := PI / 2 * i / n; pts.append(a + Vector2(cos(g) * s.x, sin(g) * s.y) * r)
+	return range(n).map(func(i): return [pts[i], pts[i + 1]])
+static func distancia(o: String, x: int, z: int, p: Vector2) -> float:
+	var m := INF
+	for t in tracos(o, x, z): m = minf(m, p.distance_to(Geometry2D.get_closest_point_to_segment(p, t[0], t[1])))
+	return m
+
+## Quadrados fechados por paredes: os que não alcançam a borda do lote. Um quadrado cortado por parede torta tem dois lados;
+## corte guarda a parede que passa nele, e meia, o lado fechado quando só um deles está.
+var corte := {}; var meia := {}
 func _cobrir() -> void:
-	var muro = {}; for p in dados.paredes: if p[3] < 5: muro["%s,%d,%d" % [p[0], p[1], p[2]]] = true
-	var x0 = int(dados.x); var z0 = int(dados.z); var fora = {}; var f = [Vector2i(x0 - 1, z0 - 1)]; fora[f[0]] = true
+	corte.clear(); meia.clear(); cobertos.clear(); var muro := {}
+	for p in dados.paredes:
+		if p[3] >= 5: continue
+		if torta(p[0]): for c in celulas(p[0], p[1], p[2]): corte[c] = p
+		else: muro["%s,%d,%d" % [p[0], p[1], p[2]]] = true
+	var x0 := int(dados.x); var z0 := int(dados.z); var fora := {}; var f := [[Vector2i(x0 - 1, z0 - 1), 0]]; fora[f[0]] = true
+	var parte := func(q: Vector2i, p: Vector2) -> int: return 0 if not corte.has(q) else 1 if lado(corte[q][0], corte[q][1], corte[q][2], p) else 2
 	while f:
-		var c: Vector2i = f.pop_back()
+		var no: Array = f.pop_back(); var c: Vector2i = no[0]
 		for v in [[1, 0, "v,%d,%d" % [c.x + 1, c.y]], [-1, 0, "v,%d,%d" % [c.x, c.y]], [0, 1, "h,%d,%d" % [c.x, c.y + 1]], [0, -1, "h,%d,%d" % [c.x, c.y]]]:
-			var q = c + Vector2i(v[0], v[1])
-			if q.x < x0 - 1 or q.y < z0 - 1 or q.x > x0 + LOTE_L or q.y > z0 + LOTE_P or fora.has(q) or muro.has(v[2]): continue
-			fora[q] = true; f.append(q)
-	cobertos.clear()
-	for x in range(x0, x0 + LOTE_L): for z in range(z0, z0 + LOTE_P): if not fora.has(Vector2i(x, z)): cobertos[Vector2i(x, z)] = true
+			var q := c + Vector2i(v[0], v[1])
+			if q.x < x0 - 1 or q.y < z0 - 1 or q.x > x0 + LOTE_L or q.y > z0 + LOTE_P or muro.has(v[2]): continue
+			if not corte.has(c) and not corte.has(q):
+				if not fora.has([q, 0]): fora[[q, 0]] = true; f.append([q, 0])
+				continue
+			for i in 8:
+				var t := (i + 0.5) / 8.0; var p := Vector2(c.x + maxi(v[0], 0), c.y + t) if v[0] else Vector2(c.x + t, c.y + maxi(v[1], 0))
+				if parte.call(c, p) != no[1]: continue
+				var n := [q, parte.call(q, p)]
+				if not fora.has(n): fora[n] = true; f.append(n)
+	for x in range(x0, x0 + LOTE_L): for z in range(z0, z0 + LOTE_P): var q := Vector2i(x, z); if not corte.has(q) and not fora.has([q, 0]): cobertos[q] = true
+	for q: Vector2i in corte:
+		var a: bool = not fora.has([q, 1]); var b: bool = not fora.has([q, 2])
+		for k in 2:                                     # um lado tão fino que não encosta em nada segue o outro
+			var tem := false; for i in 8: var t := (i + 0.5) / 8.0; for p in [Vector2(t, 0), Vector2(t, 1), Vector2(0, t), Vector2(1, t)]: if parte.call(q, Vector2(q) + p) == k + 1: tem = true
+			if not tem and k == 0: a = b
+			elif not tem: b = a
+		if a or b: cobertos[q] = true
+		if a != b: meia[q] = a
+
+## O pedaço do quadrado que fica desse lado da parede, como leque de triângulos: o primeiro ponto é o vértice comum.
+func _recorte(q: Vector2i, qual: bool) -> Array:
+	var w: Array = corte[q]; var o: String = w[0]; var cs := [Vector2(q), Vector2(q) + Vector2(1, 0), Vector2(q) + Vector2(1, 1), Vector2(q) + Vector2(0, 1)]
+	var linha := []; if o == "d": linha = [cs[0], cs[2]]
+	elif o == "e": linha = [cs[1], cs[3]]
+	else:
+		for t in tracos(o, w[1], w[2]): var pol := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array(t), PackedVector2Array(cs)); for l in pol: for p in l: linha.append(p)
+	var centro := Vector2(w[1], w[2]); var pts := linha + cs.filter(func(p): return lado(o, w[1], w[2], p) == qual and not (not o[0] == "c" and p in linha))
+	var ap: Vector2
+	if o[0] == "c": var ord := cs.duplicate(); ord.sort_custom(func(a, b): return a.distance_squared_to(centro) < b.distance_squared_to(centro)); ap = ord[0] if qual else ord[3]
+	else: ap = pts[-1]
+	var meio := Vector2.ZERO; for p in cs: meio += p / 4.0
+	var eixo := (meio - ap).angle(); var resto := pts.filter(func(p): return p.distance_to(ap) > 0.001); resto.sort_custom(func(a, b): return wrapf((a - ap).angle() - eixo, -PI, PI) < wrapf((b - ap).angle() - eixo, -PI, PI))
+	return [ap] + resto
+func _leque(m: Malha, mat: String, q: Vector2i, y: float, n := Vector3.UP) -> void:
+	var l := _recorte(q, meia[q]); for i in range(1, l.size() - 1): var t := [l[0], l[i], l[i + 1]]; m.tri(mat, t.map(func(p): return Vector3(p.x, y, p.y)), [n, n, n], t)
 
 func altura(x: float, z: float) -> float: var q = Vector2i(floori(x), floori(z)); return 0.05 if cobertos.has(q) or forro_de.has(q) else 0.0
 
@@ -75,16 +145,22 @@ func _pisos() -> void:
 	var m = Malha.new(); forro_de.clear(); var por = {}
 	var agua = {}; for p in dados.pisos: if cat.pisos.get(p[2], {}).get("agua", false): agua[Vector2i(p[0], p[1])] = true
 	for p in dados.pisos: forro_de[Vector2i(p[0], p[1])] = p[2]; if not agua.has(Vector2i(p[0], p[1])) and not furos.has(Vector2i(p[0], p[1])): por.get_or_add(p[2], []).append(Vector2i(p[0], p[1]))
+	for t in por:
+		for q in por[t]: if meia.has(q): _leque(m, de_piso(t), q, 0.05); if andar > 0: _leque(m, "branco", q, -0.15, Vector3.DOWN)
+		por[t] = por[t].filter(func(q): return not meia.has(q))
 	for t in por: _retangulos(por[t], func(a: Vector2i, w: int, h: int): m.quad(de_piso(t), Vector3(a.x, 0.05, a.y), Vector3(a.x + w, 0.05, a.y), Vector3(a.x + w, 0.05, a.y + h), Vector3(a.x, 0.05, a.y + h), Vector3.UP, Vector2(a.x, a.y)))
 	_piscina(m, agua)
 	for t in por: if andar > 0: _retangulos(por[t], func(a: Vector2i, w: int, h: int): m.caixa("branco", Vector3(a.x + w / 2.0, -0.055, a.y + h / 2.0), Vector3(w + ESP, 0.19, h + ESP), 0.0))
 	var nus = [] if andar else cobertos.keys().filter(func(q): return not forro_de.has(q) and not furos.has(q))
+	for q in nus: if meia.has(q): _leque(m, "concreto", q, 0.045)
+	nus = nus.filter(func(q): return not meia.has(q))
 	_retangulos(nus, func(a: Vector2i, w: int, h: int): m.quad("concreto", Vector3(a.x, 0.045, a.y), Vector3(a.x + w, 0.045, a.y), Vector3(a.x + w, 0.045, a.y + h), Vector3(a.x, 0.045, a.y + h), Vector3.UP, Vector2(a.x, a.y)))
 	var tem = {}; for q in forro_de: tem[q] = true
 	if andar == 0: for q in cobertos: tem[q] = true
 	for q in agua: tem.erase(q)
 	if andar == -1: _terra(m, tem)
 	for q: Vector2i in tem:                         # beirada do piso
+		if meia.has(q): continue
 		for v in [[Vector2i(1, 0), Vector3(1, 0, 0)], [Vector2i(-1, 0), Vector3(-1, 0, 0)], [Vector2i(0, 1), Vector3(0, 0, 1)], [Vector2i(0, -1), Vector3(0, 0, -1)]]:
 			if tem.has(q + v[0]) or agua.has(q + v[0]): continue
 			var c = Vector3(q.x + 0.5, 0, q.y + 0.5) + v[1] * 0.5; var l: Vector3 = Vector3(v[1].z, 0, v[1].x) * 0.5; m.quad("concreto", c - l - Vector3(0, 0.05, 0), c + l - Vector3(0, 0.05, 0), c + l + Vector3(0, 0.05, 0), c - l + Vector3(0, 0.05, 0), v[1])
@@ -129,16 +205,18 @@ func _cercas() -> void:
 	var m = Malha.new(); var postes = {}
 	for p in dados.paredes:
 		if p[3] < 5: continue
-		var deitado: bool = p[0] == "h"; var base = Transform3D(Basis.IDENTITY if deitado else Basis(Vector3.UP, -PI / 2), Vector3(p[1], altura(p[1] + 0.5, p[2] + 0.5) * 0.5, p[2])); var tinta = Color(cat.tintas[p[4]] if p[4] < cat.tintas.size() else cat.tintas[0])
+		for tr in tracos(p[0], p[1], p[2]): _cerca(m, p, tr, postes)
+	cercas = m.no("cercas"); add_child(cercas)
+func _cerca(m: Malha, p: Array, tr: Array, postes: Dictionary) -> void:
+		var dir: Vector2 = tr[1] - tr[0]; var eixo := Basis(Vector3.UP, -dir.angle()); eixo.x *= dir.length(); var base := Transform3D(eixo, Vector3(tr[0].x, altura(p[1] + 0.5, p[2] + 0.5) * 0.5, tr[0].y)); var tinta = Color(cat.tintas[p[4]] if p[4] < cat.tintas.size() else cat.tintas[0])
 		if p[3] == 7:
-			var cal = "cal:" + tinta.lerp(Color("cdb79a"), 0.18).to_html(false); m.caixa(cal, Vector3(0.5, 0.35, 0), Vector3(1.0 + ESP, 0.7, ESP), 0.004, -1, base); m.caixa("concreto", Vector3(0.5, 0.73, 0), Vector3(1.0 + ESP + 0.06, 0.07, ESP + 0.08), 0.012, -1, base); continue
+			var cal = "cal:" + tinta.lerp(Color("cdb79a"), 0.18).to_html(false); m.caixa(cal, Vector3(0.5, 0.35, 0), Vector3(1.0 + ESP, 0.7, ESP), 0.004, -1, base); m.caixa("concreto", Vector3(0.5, 0.73, 0), Vector3(1.0 + ESP + 0.06, 0.07, ESP + 0.08), 0.012, -1, base); return
 		var mad = "verniz:" + tinta.lerp(Color("f4ead5"), 0.35).to_html(false)
-		for u in [0, 1]: var q: Vector3 = base * Vector3(u, 0, 0); if not postes.has(q): postes[q] = true; m.caixa(mad, q + Vector3(0, 0.5, 0), Vector3(0.09, 1.0, 0.09), 0.012, 1); m.caixa(mad, q + Vector3(0, 1.02, 0), Vector3(0.12, 0.04, 0.12), 0.012, 1)
+		for u in [0, 1]: var q: Vector3 = (base * Vector3(u, 0, 0)).snappedf(0.01); if not postes.has(q): postes[q] = true; m.caixa(mad, q + Vector3(0, 0.5, 0), Vector3(0.09, 1.0, 0.09), 0.012, 1); m.caixa(mad, q + Vector3(0, 1.02, 0), Vector3(0.12, 0.04, 0.12), 0.012, 1)
 		var t = base * Transform3D(Basis(Vector3.UP, 1.05), Vector3(0.06, 0, 0)) if p[3] == 6 else base; var ini = 0.0 if p[3] == 6 else 0.05; var comp = 0.88 if p[3] == 6 else 0.9
 		for y in [0.28, 0.72]: m.caixa(mad, Vector3(ini + comp / 2, y, 0), Vector3(comp, 0.07, 0.03), 0.005, 0, t)
 		for i in 5: var alto = 0.86 + (0.05 if p[3] == 6 else 0.0) * sin(PI * (i + 0.5) / 5.0); m.caixa(mad, Vector3(ini + comp * (i + 0.5) / 5.0, 0.08 + alto / 2, 0.026), Vector3(0.095, alto, 0.022), 0.008, 1, t)
 		if p[3] == 6: m.caixa(mad, Vector3(ini + comp / 2, 0.5, -0.004), Vector3(0.96, 0.055, 0.024), 0.004, 0, t * Transform3D(Basis(Vector3.BACK, 0.46), Vector3(-0.17, 0.11, 0))); m.caixa("latao", Vector3(ini + comp - 0.05, 0.74, 0.045), Vector3(0.09, 0.025, 0.02), 0.006, 0, t)
-	cercas = m.no("cercas"); add_child(cercas)
 
 ## Junta quadrados iguais em retângulos, para desenhar menos.
 static func _retangulos(qs: Array, f: Callable) -> void:
@@ -154,7 +232,8 @@ static func _retangulos(qs: Array, f: Callable) -> void:
 
 func _paredes() -> void:
 	var linhas = {}
-	for p in dados.paredes: if p[3] < 5: linhas.get_or_add([p[0], p[2] if p[0] == "h" else p[1]], []).append({"u": int(p[1] if p[0] == "h" else p[2]), "t": int(p[3]), "c": int(p[4])})
+	_tortas()
+	for p in dados.paredes: if p[3] < 5 and not torta(p[0]): linhas.get_or_add([p[0], p[2] if p[0] == "h" else p[1]], []).append({"u": int(p[1] if p[0] == "h" else p[2]), "t": int(p[3]), "c": int(p[4])})
 	for k in linhas:
 		var es: Array = linhas[k]; es.sort_custom(func(a, b): return a.u < b.u); var i = 0
 		while i < es.size():
@@ -165,10 +244,39 @@ func _paredes() -> void:
 func _lados(k: Array, u: int) -> Array:                    # [lado +nn coberto, lado -nn coberto]
 	return [cobertos.has(Vector2i(u, k[1])), cobertos.has(Vector2i(u, k[1] - 1))] if k[0] == "h" else [cobertos.has(Vector2i(k[1] - 1, u)), cobertos.has(Vector2i(k[1], u))]
 
+## Diagonais em seguida viram uma parede só; cada curva é feita de pedaços retos curtos.
+func _tortas() -> void:
+	var retas := {}
+	for p in dados.paredes:
+		if p[3] >= 5 or not torta(p[0]): continue
+		var tinta := Color(cat.tintas[p[4]] if p[4] < cat.tintas.size() else cat.tintas[0])
+		if p[0] in ["d", "e"]: retas.get_or_add([p[0], p[1] - p[2] if p[0] == "d" else p[1] + p[2]], []).append(p); continue
+		recuo = ESP / 2 - 0.012; rente = 0.0
+		for t in tracos(p[0], p[1], p[2]):
+			var comp: float = t[0].distance_to(t[1]); _erguer(t[0], t[1], tinta, _lados_torta(p, t), [[0.08, comp - 0.16, 0.88, 1.25, "janela"]] if p[3] == 3 else []); _base_torta(t)
+		recuo = 0.0; rente = ESP / 2
+	for k in retas:
+		var es: Array = retas[k]; es.sort_custom(func(a, b): return a[2] < b[2]); var i := 0
+		while i < es.size():
+			var t0: Array = tracos(es[i][0], es[i][1], es[i][2])[0]; var l0 := _lados_torta(es[i], t0); var j := i
+			while j + 1 < es.size() and es[j + 1][2] == es[j][2] + 1 and es[j + 1][4] == es[i][4] and _lados_torta(es[j + 1], tracos(es[j + 1][0], es[j + 1][1], es[j + 1][2])[0]) == l0: j += 1
+			var vaos := []; for n in range(i, j + 1): if es[n][3] == 3: vaos.append([(n - i) * sqrt(2.0) + 0.2, 1.01, 0.88, 1.25, "janela"])
+			var t := [t0[0], tracos(es[j][0], es[j][1], es[j][2])[0][1]]; _erguer(t[0], t[1], Color(cat.tintas[es[i][4]] if es[i][4] < cat.tintas.size() else cat.tintas[0]), l0, vaos); _base_torta(t); i = j + 1
+
+func _lados_torta(p: Array, t: Array) -> Array:
+	var meio: Vector2 = (t[0] + t[1]) / 2; var d: Vector2 = (t[1] - t[0]).normalized(); var nn := Vector2(-d.y, d.x); var r := []
+	for s in [1, -1]:
+		var u: Vector2 = meio + nn * 0.12 * s; var q := Vector2i(u.floor()); r.append(cobertos.has(q) and (not meia.has(q) or meia[q] == lado(corte[q][0], corte[q][1], corte[q][2], u)))
+	return r
+## No andar de cima, tapa a fresta entre a parede de baixo e esta.
+func _base_torta(t: Array) -> void:
+	if andar <= 0: return
+	var m := Malha.new(); var d: Vector2 = t[1] - t[0]; m.caixa("branco", Vector3(d.length() / 2, -0.055, 0), Vector3(d.length() + 0.05, 0.19, ESP), 0.0, -1, Transform3D(Basis(Vector3.UP, -d.angle()), Vector3(t[0].x, 0, t[0].y))); malha_piso.add_child(m.no("base"))
+
 func _trecho(k: Array, es: Array, lados: Array) -> void:
 	var u0: int = es[0].u; var u1: int = es[-1].u + 1; var tinta = Color(cat.tintas[es[0].c] if es[0].c < cat.tintas.size() else cat.tintas[0])
 	var a = Vector2(u0, k[1]) if k[0] == "h" else Vector2(k[1], u0); var b = Vector2(u1, k[1]) if k[0] == "h" else Vector2(k[1], u1)
-	var ext = "cal:" + tinta.lerp(Color("cdb79a"), 0.18).to_html(false); var inte = "int:" + tinta.lerp(Color("efe6d4"), 0.55).to_html(false); var vaos = []; var i = 0; var fora: bool = lados[0] != lados[1]
+	var vaos = []; var i = 0; var fora: bool = lados[0] != lados[1]
 	while i < es.size():
 		if es[i].t == 2: vaos.append([es[i].u - u0 + 0.05, 0.9, 0.0, 2.1, "porta", 1.0, "cor:3f7467" if fora else "carvalho"])
 		elif es[i].t == 3:
@@ -176,17 +284,22 @@ func _trecho(k: Array, es: Array, lados: Array) -> void:
 			vaos.append([es[i].u - u0 + 0.1, float(j - i) + 0.8, 0.88, 1.25, "janela"]); i = j
 		i += 1
 	recuo = 0.0 if fora or not lados[0] else 0.015
+	_erguer(a, b, tinta, lados, vaos)
+
+## lados: se é coberto do lado da normal (+nn de Casa.parede) e do outro.
+func _erguer(a: Vector2, b: Vector2, tinta: Color, lados: Array, vaos: Array) -> void:
+	var ext = "cal:" + tinta.lerp(Color("cdb79a"), 0.18).to_html(false); var inte = "int:" + tinta.lerp(Color("efe6d4"), 0.55).to_html(false); var fora: bool = lados[0] != lados[1]
 	parede(a, b, inte if lados[0] else ext, inte if lados[1] else ext, vaos, fora, ALTURA)
 	var p: Dictionary = paredes[-1]; if fora and lados[0]: p.normal = -p.normal
 	if not lados[0] and not lados[1]: p.fora = true
 
 func _telhado() -> void:
-	telhado.name = "telhado"; var resta = cobertos.duplicate(); if andar < 0: return
+	telhado.name = "telhado"; var cheio := _cheio(); var resta = cheio.duplicate(); if andar < 0: return
 	var es: Array = dados.telhado if dados.tipo == "casa" else ["duas", 0, 1]; var T: Dictionary = cat.telhados; var cor: String = "telha" if int(es[1]) == 0 else "telha:" + str(T.cores[int(es[1])].cor).substr(1); var inc: float = T.alturas[int(es[2])].inc
 	var em_cima := {}; if sobe_existe(): for p in _acima().dados.pisos: em_cima[Vector2i(p[0], p[1])] = true
 	var sobe := _acima(); if sobe: for p in sobe.dados.pisos: resta.erase(Vector2i(p[0], p[1]))
 	if sobe: for q in sobe.furos: resta.erase(q)
-	var misto := resta.size() < cobertos.size()              # com andar em cima, o que sobra vira uma aba encostada na parede
+	var misto := resta.size() < cheio.size()              # com andar em cima, o que sobra vira uma aba encostada na parede
 	while resta:
 		var ini: Vector2i = resta.keys()[0]; var f = [ini]; resta.erase(ini); var g = []
 		while f:
@@ -198,6 +311,26 @@ func _telhado() -> void:
 		elif es[0] != "laje" and dados.tipo == "casa": _abas(g, em_cima, cor, inc, misto)
 		else:
 			var m = Malha.new(); _retangulos(g, func(a: Vector2i, w: int, h: int): m.caixa("cal", Vector3(a.x + w / 2.0, ALTURA + 0.16, a.y + h / 2.0), Vector3(w + 0.3, 0.2, h + 0.3), 0.01)); telhado.add_child(m.no("laje"))
+
+## O telhado cobre também o canto de fora das paredes tortas, como uma varandinha, para seguir reto.
+func _cheio() -> Dictionary:
+	var r := cobertos.duplicate(); var corridas := {}
+	for p in dados.paredes:
+		if p[3] >= 5 or not torta(p[0]): continue
+		var qs := celulas(p[0], p[1], p[2])
+		if p[0] in ["d", "e"]: corridas.get_or_add([p[0], p[1] - p[2] if p[0] == "d" else p[1] + p[2]], []).append(qs[0]); continue
+		if not qs.any(func(q): return meia.get(q, false)): continue
+		var n := raio(p[0]); var s: Vector2i = SINAIS[int(p[0][2])]
+		for i in n: for j in n: r[Vector2i(p[1] + (i if s.x > 0 else -i - 1), p[2] + (j if s.y > 0 else -j - 1))] = true
+	for k in corridas:
+		var qs: Array = corridas[k]; qs.sort_custom(func(a, b): return a.y < b.y); var i := 0
+		while i < qs.size():
+			var j := i; while j + 1 < qs.size() and qs[j + 1].y == qs[j].y + 1: j += 1
+			if j - i < 6 and meia.has(qs[i]):
+				var dentro: bool = meia[qs[i]]          # o lado de cima da diagonal; o canto de fora é o de baixo
+				for a in range(i, j + 1): for b in range(i, a): r[Vector2i(qs[b].x, qs[a].y) if dentro else Vector2i(qs[a].x, qs[b].y)] = true
+			i = j + 1
+	return r
 
 func sobe_existe() -> bool: return _acima() != null
 

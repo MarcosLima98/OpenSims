@@ -3,7 +3,7 @@ class_name Casa extends Node3D
 const ALT := 2.75; const ESP := 0.16
 var paredes: Array[Dictionary] = []      # {no, meio, normal, fora, extras}
 var telhado := Node3D.new()
-var chao_y := 0.0; var recuo := 0.0; var piso_y := 0.2; var vidro := "vidro"; var cor_fora := "cal"; var cor_destaque := "cal_jade"
+var chao_y := 0.0; var recuo := 0.0; var rente := ESP / 2; var piso_y := 0.2; var vidro := "vidro"; var cor_fora := "cal"; var cor_destaque := "cal_jade"
 
 func montar(fora := "cal", destaque := "cal_jade") -> Casa:
 	cor_fora = fora; cor_destaque = destaque
@@ -72,7 +72,7 @@ func parede(a: Vector2, b: Vector2, lado_a: String, lado_b: String, vaos := [], 
 			var u0: float = us[i]; var u1: float = us[i + 1]; var livre := u1 - u0 > 0.02
 			for v: Array in vaos:
 				if v[2] <= 0.01 and u0 >= v[0] - 0.001 and u1 <= v[0] + v[1] + 0.001: livre = false
-			if livre: m.caixa("branco", Vector3((maxf(u0, ESP / 2) + minf(u1, comp - ESP / 2)) / 2, 0.055, sinal * (s[0] + signf(s[0]) * 0.008)), Vector3(minf(u1, comp - ESP / 2) - maxf(u0, ESP / 2), 0.09, 0.018), 0.004, 0, base)
+			if livre: m.caixa("branco", Vector3((maxf(u0, rente) + minf(u1, comp - rente)) / 2, 0.055, sinal * (s[0] + signf(s[0]) * 0.008)), Vector3(minf(u1, comp - rente) - maxf(u0, rente), 0.09, 0.018), 0.004, 0, base)
 	var no := m.no("parede"); add_child(no); var extras := []
 	if vd.partes: var nv := vd.no("vidros", false); add_child(nv); extras.append(nv)
 	paredes.append({"no": no, "a": a, "b": b, "normal": nn, "vaos": vaos, "fora": fora, "corte": 100.0, "extras": extras})

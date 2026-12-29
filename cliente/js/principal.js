@@ -55,7 +55,7 @@ function fotografar() {
 }
 
 // ---------- lotes ----------
-function montarLote(d) { d.paredes = d.paredes.filter(p => p[2] >= 0 && p[2] < 1000); d.pisos = d.pisos.filter(p => p[1] >= 0 && p[1] < 1000);
+function montarLote(d) { d.paredes = d.paredes.filter(p => p[2] >= 0 && p[2] < 1000 && (p[0] === 'h' || p[0] === 'v')); d.pisos = d.pisos.filter(p => p[1] >= 0 && p[1] < 1000);
   const v = j.lotes.get(d.id); if (v) for (const k of ['gPiso', 'gAlta', 'gBaixa', 'gTeto']) tela.apagar(v[k]);
   d.cob = cobertos(d); d.gPiso = tela.malha(malhaPisos(d, cat)); d.gAlta = tela.malha(malhaParedes(d, cat, true));
   d.gBaixa = tela.malha(malhaParedes(d, cat, false)); d.gTeto = tela.malha(malhaTelhado(d, d.cob, cat)); j.lotes.set(d.id, d);

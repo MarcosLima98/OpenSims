@@ -6,7 +6,7 @@ const PASTA := "user://plantas/"
 ## Copia os quadrados de x0,z0 até x1,z1 (sem incluir o fim). Leva os móveis que cabem inteiros.
 static func copiar(d: Dictionary, objetos: Array, x0: int, z0: int, x1: int, z1: int) -> Dictionary:
 	var p := {"formato": 1, "l": x1 - x0, "p": z1 - z0, "paredes": [], "pisos": [], "objetos": []}
-	for w in d.paredes: if w[1] >= x0 and w[2] >= z0 and w[1] <= x1 - (1 if w[0] == "h" else 0) and w[2] <= z1 - (1 if w[0] == "v" else 0): p.paredes.append([w[0], w[1] - x0, w[2] - z0, w[3], w[4]])
+	for w in d.paredes: if Lote.celulas(w[0], w[1], w[2]).all(func(q): return q.x >= x0 and q.y >= z0 and q.x < x1 and q.y < z1) if Lote.torta(w[0]) else w[1] >= x0 and w[2] >= z0 and w[1] <= x1 - (1 if w[0] == "h" else 0) and w[2] <= z1 - (1 if w[0] == "v" else 0): p.paredes.append([w[0], w[1] - x0, w[2] - z0, w[3], w[4]])
 	for q in d.pisos: if q[0] >= x0 and q[1] >= z0 and q[0] < x1 and q[1] < z1: p.pisos.append([q[0] - x0, q[1] - z0, q[2]])
 	for o in objetos: var t := Objetos.tamanho(o.tipo, o.rot); if o.x >= x0 and o.z >= z0 and o.x + t.x <= x1 and o.z + t.y <= z1 and not Objetos.cat.objetos[o.tipo].get("publico", false): p.objetos.append([o.tipo, o.x - x0, o.z - z0, o.rot, o.cor])
 	return p
@@ -35,7 +35,10 @@ static func casa(l: Lote) -> Dictionary:
 ## Gira um quarto de volta, no mesmo sentido em que os móveis giram.
 static func girar(p: Dictionary) -> Dictionary:
 	var r := p.duplicate(true); var w: int = p.l; r.l = p.p; r.p = p.l
-	r.paredes = p.paredes.map(func(a): return ["v", _z(a[2]), w - a[1] - 1 + _f(a[2]), a[3], a[4]] if a[0] == "h" else ["h", _z(a[2]), w - a[1] + _f(a[2]), a[3], a[4]])
+	r.paredes = p.paredes.map(func(a):
+		if a[0] in ["d", "e"]: return ["e" if a[0] == "d" else "d", _z(a[2]), w - a[1] - 1 + _f(a[2]), a[3], a[4]]
+		if a[0][0] == "c": return ["c%s%d" % [a[0][1], (int(a[0][2]) + 3) % 4], _z(a[2]), w - a[1] + _f(a[2]), a[3], a[4]]
+		return ["v", _z(a[2]), w - a[1] - 1 + _f(a[2]), a[3], a[4]] if a[0] == "h" else ["h", _z(a[2]), w - a[1] + _f(a[2]), a[3], a[4]])
 	r.pisos = p.pisos.map(func(q): return [_z(q[1]), w - q[0] - 1 + _f(q[1]), q[2]])
 	r.objetos = p.objetos.filter(func(o): return Objetos.cat.objetos.has(o[0])).map(func(o): var t := Objetos.tamanho(o[0], int(o[3])); return [o[0], _z(o[2]), w - o[1] - int(t.x) + _f(o[2]), (int(o[3]) + 1) % 4, o[4]])
 	return r
@@ -43,8 +46,9 @@ static func girar(p: Dictionary) -> Dictionary:
 static func para_lote(p: Dictionary, norte: bool) -> Dictionary: return p if norte else girar(girar(p))
 
 static func preco(p: Dictionary) -> int:
-	var c: Dictionary = Objetos.cat.precos; var r := 0
-	for a in p.paredes: r += int([0, c.parede, c.porta, c.janela, 0, c.cerca, c.portao, c.mureta][int(a[3])])
+	var c: Dictionary = Objetos.cat.precos; var r := 0; var muros := 0.0
+	for a in p.paredes: muros += [0, c.parede, c.porta, c.janela, 0, c.cerca, c.portao, c.mureta][int(a[3])] * Lote.metros(a[0])
+	r = roundi(muros)
 	for o in p.objetos: r += int(Objetos.cat.objetos.get(o[0], {}).get("preco", 0))
 	for q in p.pisos: r += int(Objetos.cat.pisos.get(q[2], {}).get("preco", c.piso))
 	return r
@@ -56,7 +60,7 @@ static func ler(arq: String) -> Dictionary:
 	if not d.get("l") is float or not d.get("p") is float or d.l < 1 or d.p < 1 or d.l > 16 or d.p > 16: return {}
 	d = Rede.inteiros(d)
 	var inteiro = func(v: Variant) -> bool: return v is int
-	if not d.paredes.all(func(a): return a is Array and a.size() == 5 and a[0] in ["h", "v"] and a.slice(1).all(inteiro) and a[3] in [1, 2, 3, 5, 6, 7]): return {}
+	if not d.paredes.all(func(a): return a is Array and a.size() == 5 and a[0] is String and Lote.forma_vale(a[0]) and a.slice(1).all(inteiro) and a[3] in [1, 2, 3, 5, 6, 7]): return {}
 	if not d.pisos.all(func(a): return a is Array and a.size() == 3 and a[2] is String and a.slice(0, 2).all(inteiro)): return {}
 	if not d.objetos.all(func(a): return a is Array and a.size() == 5 and a[0] is String and a.slice(1).all(inteiro)): return {}
 	var t: Variant = d.get("telhado"); if not (t is Array and t.size() == 3 and t[0] is String and Objetos.cat.telhados.tipos.has(t[0]) and t[1] is int and t[2] is int): d.erase("telhado")
@@ -81,4 +85,4 @@ class Desenho extends Control:
 		var k := minf(size.x / p.l, size.y / p.p); draw_set_transform((size - Vector2(p.l, p.p) * k) / 2, 0, Vector2(k, k)); draw_rect(Rect2(0, 0, p.l, p.p), Color("a9bd8a"))
 		for q in p.pisos: if Planta._f(q[1]) == 0: draw_rect(Rect2(q[0], q[1], 1.02, 1.02), Color(Objetos.cat.pisos.get(q[2], {"cor": "#a7a49b"}).cor).lightened(0.25))
 		for o in p.objetos: if Objetos.cat.objetos.has(o[0]) and Planta._f(o[2]) == 0: var t := Objetos.tamanho(o[0], int(o[3])); draw_rect(Rect2(o[1] + 0.12, o[2] + 0.12, t.x - 0.24, t.y - 0.24), Objetos.cor(int(o[4])) if Objetos.cat.objetos[o[0]].get("cat", "") != "jardim" else Color("5d8a4c"))
-		for a in p.paredes: if Planta._f(a[2]) == 0: var i := Vector2(a[1], a[2]); draw_line(i, i + (Vector2(1, 0) if a[0] == "h" else Vector2(0, 1)), [Color("22443c"), Color("22443c"), Color("d8a23f"), Color("7fb4c4"), Color("22443c"), Color("8a6a48"), Color("d8a23f"), Color("8d8a80")][int(a[3])], 0.26 if a[3] < 5 else 0.14)
+		for a in p.paredes: if Planta._f(a[2]) == 0: for t in Lote.tracos(a[0], a[1], a[2]): draw_line(t[0], t[1], [Color("22443c"), Color("22443c"), Color("d8a23f"), Color("7fb4c4"), Color("22443c"), Color("8a6a48"), Color("d8a23f"), Color("8d8a80")][int(a[3])], 0.26 if a[3] < 5 else 0.14)

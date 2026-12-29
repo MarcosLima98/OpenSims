@@ -1,6 +1,7 @@
 """Copiar cômodos e trocar a casa por uma pronta. A planta vem do jogador e é conferida e cobrada aqui."""
 from ..caminho import FAIXA
-from ..mundo import CAT, LOTE_L, LOTE_P, MUROS, Erro, Objeto, acabamento, grade_z, inteiro, preco_piso, telhado
+from ..formas import FORMAS, metros, torta
+from ..mundo import CAT, LOTE_L, LOTE_P, MUROS, PORTA, PORTAO, Erro, Objeto, acabamento, grade_z, inteiro, preco_piso, telhado
 from . import Sistema
 
 MAX_OBJ = 120
@@ -38,11 +39,11 @@ class Plantas(Sistema):
                         lote.telhado = telhado(pl["telhado"])
                 custo = 0
                 for o, x, z, tipo, cor in paredes:
-                    if o not in ("h", "v"):
+                    if not isinstance(o, str) or o not in FORMAS:
                         raise Erro("Essa planta não vale.")
                     a = (o, x0 + inteiro(x, 0, LOTE_L), z0 + grade_z(z, 0, LOTE_P))
                     v = [inteiro(tipo, 1, 7), inteiro(cor, 0, 99)]
-                    if v[0] not in MUROS:
+                    if v[0] not in MUROS or v[0] in (PORTA, PORTAO) and torta(o):
                         raise Erro("Essa planta não vale.")
                     if v[1] >= len(CAT["tintas"]):
                         v[1] = 0
@@ -50,9 +51,9 @@ class Plantas(Sistema):
                         raise Erro("Não cabe no seu lote.")
                     tem = lote.paredes.get(a)
                     if not tem or tem[0] != v[0]:
-                        custo += pr[MUROS[v[0]]]
+                        custo += pr[MUROS[v[0]]] * metros(o)
                     elif tem != v:
-                        custo += pr["pintura"]
+                        custo += pr["pintura"] * metros(o)
                     lote.paredes[a] = v
                 chao = {}
                 for x, z, tipo in pisos:
@@ -81,7 +82,7 @@ class Plantas(Sistema):
                     w.por(lote, Objeto(w.novo_id(), tipo, x0 + inteiro(x, 0, LOTE_L), z0 + z % FAIXA,
                                        inteiro(rot, 0, 3), lote.id, acabamento(tipo, cor), andar=z // FAIXA))
                     custo += c["preco"]
-                w.mexer(m, -custo)
+                w.mexer(m, -round(custo))
         except Erro:
             for quem, onde in lugares.items():
                 quem.x, quem.z, quem.y, quem.andar = onde
