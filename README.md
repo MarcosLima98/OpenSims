@@ -31,9 +31,13 @@ Para pôr o ícone no menu de aplicativos:
 python3 opensim.py --instalar
 ```
 
-Em **Menu**, dentro do jogo, estão os comandos e a qualidade gráfica (leve, média ou alta). A cidade é gravada em `dados/mundo.json` a cada 30 segundos e ao fechar. A ficha que liga você ao seu personagem e os seus mods ficam em `~/.local/share/opensim`.
+Em **Menu**, dentro do jogo, estão os comandos e a qualidade gráfica (leve, média ou alta). A cidade é gravada em `dados/mundo.json` a cada 30 segundos e ao fechar. Na tela inicial, **Trocar de cidade** cria outras cidades e volta para cópias de segurança, guardadas em `dados/copias` ao abrir e a cada meia hora. A ficha que liga você ao seu personagem e os seus mods ficam em `~/.local/share/opensim`.
 
 ### No Windows
+
+Para só jogar, há um pacote pronto, sem instalar Python nem Godot: extraia o zip e abra `OpenSim.exe`. Ele é montado pelo GitHub em **Actions → Pacote para Windows**, ou no seu computador com `python pipeline/pacote_windows.py --baixar`.
+
+Para rodar o projeto e mexer nele:
 
 Testado no Windows 11. Precisa do [Python 3.11 ou mais novo](https://www.python.org/downloads/windows/) e do [Godot 4.8 para Windows](https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip).
 
@@ -81,7 +85,7 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 ### 1. Base firme
 
 - [ ] Multiplayer testado entre computadores e redes diferentes, com reconexão automática
-- [ ] Pacotes prontos para baixar no Linux e no Windows, sem instalar o Godot à parte
+- [x] Pacotes prontos para baixar no Linux e no Windows, sem instalar o Godot à parte
 - [ ] Testes automáticos a cada contribuição
 - [ ] Recuperar o personagem ao trocar de computador, várias cidades salvas e cópias de segurança
 - [ ] Expulsar, silenciar e bloquear jogadores, e senha para entrar na cidade
@@ -102,13 +106,14 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 
 ### 3. Casa e criação
 
-- [ ] Vários andares, escadas, porões, telhados livres e terreno com relevo
-- [ ] Paredes na diagonal e curvas, piscinas, cercas e portões
+- [x] Vários andares, escadas, porões e telhados livres
+- [x] Terreno com relevo no quintal
+- [x] Paredes na diagonal e curvas, piscinas, cercas e portões
 - [ ] Centenas de móveis, com variações de estilo, cor e material
-- [ ] Desfazer e refazer, copiar cômodos e guardar casas prontas para trocar
+- [x] Desfazer e refazer, copiar cômodos e guardar casas prontas para trocar
 - [ ] Editor de rosto e corpo com ajuste fino, tatuagens, maquiagem e idade
 - [ ] Guarda-roupa por ocasião, com muitas peças que combinam entre si
-- [ ] Contas, limpeza, objetos que quebram, incêndio e roubo
+- [x] Contas, limpeza, objetos que quebram, incêndio e roubo
 
 ### 4. Cidade viva
 

@@ -19,3 +19,6 @@ __pycache__/
 .idea/
 *~
 .DS_Store
+
+# pacotes prontos, feitos por pipeline/pacote_windows.py
+pacote/

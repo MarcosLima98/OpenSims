@@ -7,7 +7,7 @@ static func ruido() -> NoiseTexture2D:
 		var n := FastNoiseLite.new(); n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; n.frequency = 0.012; n.fractal_octaves = 5; _ruido.noise = n
 	return _ruido
 
-static func gramado(tam: Vector2, livre: Callable, dens: int, centro := Vector3.ZERO, sem := 5) -> MultiMeshInstance3D:
+static func gramado(tam: Vector2, livre: Callable, dens: int, centro := Vector3.ZERO, sem := 5, morro := Callable()) -> MultiMeshInstance3D:
 	var r := RandomNumberGenerator.new(); r.seed = sem
 	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in 5:                                  # um tufo com cinco lâminas curvas
@@ -19,6 +19,7 @@ static func gramado(tam: Vector2, livre: Callable, dens: int, centro := Vector3.
 	var ts: Array[Transform3D] = []
 	for i in dens:
 		var p := centro + Vector3(r.randf_range(-tam.x, tam.x) / 2, 0, r.randf_range(-tam.y, tam.y) / 2)
+		if morro.is_valid(): p.y = morro.call(p.x, p.z)
 		if livre.call(p): ts.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.7, 1.3)), p))
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = m; mm.instance_count = ts.size()
 	for i in ts.size(): mm.set_instance_transform(i, ts[i]); var v := r.randf_range(0.8, 1.15); mm.set_instance_color(i, Color(v * r.randf_range(0.95, 1.12), v, v * 0.9))

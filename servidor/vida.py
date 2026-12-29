@@ -3,6 +3,7 @@ import math
 import random
 
 from .carreira import Carreira, ficha_trabalho
+from .caminho import FAIXA
 from .mundo import CAT, HABS, NECS, Erro
 from .sistemas.familia import MAX_CASA
 from .sistemas.idade import APRENDE, MENORES, sabe
@@ -134,7 +135,9 @@ class Vida(Transito, Carreira):
         est = CAT["acoes"][acao].get("estado")
         if est and o.est.get("f") != est[0]:
             raise Erro({"vazio": "O canteiro já está plantado.", "plantado": "Não precisa regar agora.",
-                        "maduro": "Ainda não está no ponto de colher."}[est[0]])
+                        "maduro": "Ainda não está no ponto de colher."}.get(est[0], "Não precisa fazer isso agora."))
+        for s in self.w.sistemas.values():
+            s.pode_usar(m, o, acao)
 
     def cancelar(self, m, id):
         for t in m.fila:
@@ -207,6 +210,11 @@ class Vida(Transito, Carreira):
         else:
             self.avisar(quem, f"{alvo.nome} não quis agora.")
             self.cancelar(quem, t.id)
+
+    def avisar_casa(self, lote, texto):
+        for m in self.w.gente(lote):
+            if m.online:
+                self.avisar(m, texto)
 
     # ---------- relógio ----------
     def passo(self, dt):
@@ -281,15 +289,17 @@ class Vida(Transito, Carreira):
 
     def _andar(self, m, dt):
         """Avança pela rota; devolve True quando chega."""
-        passo = VELOCIDADE * dt
+        passo, na_escada = VELOCIDADE * dt, False
         while m.rota and passo > 0:
-            tx, tz = m.rota[0][0] + 0.5, m.rota[0][1] + 0.5
+            tx, tz, andar = m.rota[0][0] + 0.5, m.rota[0][1] % FAIXA + 0.5, m.rota[0][1] // FAIXA
+            if andar != m.andar and not na_escada:
+                na_escada, passo = True, passo * 0.6     # degrau por degrau
             dx, dz = tx - m.x, tz - m.z
             d = math.hypot(dx, dz)
             if d > 1e-6:
                 m.rot = math.atan2(dx, dz)
             if d <= passo:
-                m.x, m.z = tx, tz
+                m.x, m.z, m.andar = tx, tz, andar
                 m.rota.pop(0)
                 passo -= d
             else:
@@ -409,6 +419,8 @@ class Vida(Transito, Carreira):
             w.mexer(m, g)
             self.avisar(m, f"Você vendeu por {g} pitangas.")
         self._concluir(m, t)
+        for s in w.sistemas.values():
+            s.usou(m, o, t.acao)
 
     def _nec(self, m, efeitos, fator):
         for n, v in efeitos.items():
@@ -442,7 +454,7 @@ class Vida(Transito, Carreira):
 
     # ---------- convivência ----------
     def _perto(self, a, b):
-        if math.hypot(a.x - b.x, a.z - b.z) > ALCANCE:
+        if a.andar != b.andar or math.hypot(a.x - b.x, a.z - b.z) > ALCANCE:
             return False
         (x, z), (x2, z2) = a.quadrado(), b.quadrado()
         dx, dz = x2 - x, z2 - z
@@ -496,7 +508,7 @@ class Vida(Transito, Carreira):
         if not alvo.fila:
             alvo.ouvindo = max(alvo.ouvindo, 1.0)
             alvo.rot = math.atan2(m.x - alvo.x, m.z - alvo.z)
-        if math.hypot(m.x - alvo.x, m.z - alvo.z) > 3.5:
+        if m.andar != alvo.andar or math.hypot(m.x - alvo.x, m.z - alvo.z) > 3.5:
             raise Erro("A conversa foi interrompida.")
         m.pose, m.icone = c.get("pose", "conversar"), c["icone"]
         if c.get("pose") and not alvo.fila:
@@ -594,6 +606,13 @@ class Vida(Transito, Carreira):
         if m.npc and self._hora_de_ir(m):
             return
         w = self.w
+        for s in w.sistemas.values():
+            t = s.vontade(m)
+            if t:
+                try:
+                    return self.pedir(m, "obj", *t, sozinho=True)
+                except Erro:
+                    pass
         opcoes = []
         for o in w.objetos.values():
             if not o.cat["acoes"] or len(o.uso) >= len(o.cat.get("vagas", (0,))):
