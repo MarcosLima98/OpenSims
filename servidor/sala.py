@@ -4,7 +4,7 @@ import json
 import logging
 import time
 
-from .mundo import Erro, inteiro, limpar_texto
+from .mundo import Erro, grade_z, inteiro, limpar_texto
 from .vida import Vida, painel
 from .web import Fechado
 
@@ -86,7 +86,8 @@ class Sala:
             velho.enviar(js(["erro", "Você entrou por outra janela."]))
             velho.fechar()
             self.v.sair(m)
-        if not self.w.livre(*m.quadrado()):
+        lote = self.w.lote_em(*m.quadrado())
+        if not self.w.livre(*m.quadrado()) or m.andar and not (lote and self.w.tem_escada(lote, m.andar)):
             self.w.por_na_calcada(m)
         m.online, m.y, m.ocioso = True, 0.0, 0.0
         self.todos(["mor", m.publico()])
@@ -117,7 +118,7 @@ class Sala:
                 raise Erro("Pedido inválido.")
             v.pedir(m, tipo, p.get("acao"), p.get("alvo"))
         elif t == "andar":
-            v.pedir(m, "andar", destino=(inteiro(p.get("x"), 0, 999), inteiro(p.get("z"), 0, 999)))
+            v.pedir(m, "andar", destino=(inteiro(p.get("x"), 0, 999), grade_z(p.get("z"), 0, 999)))
         elif t == "cancelar":
             if m.trab and any(x.id == p.get("id") and x.tipo == "trabalho" for x in m.fila):
                 m.trab["dispensa"] = m.trab["dia"]       # não volta sozinho ao trabalho hoje

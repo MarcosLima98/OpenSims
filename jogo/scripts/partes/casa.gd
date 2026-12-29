@@ -25,7 +25,7 @@ func painel(p: VBoxContainer) -> void:
 	if q:
 		par(p, "Aparelhos", "funcionando" if not q.lista else "%d com defeito" % q.lista.size(), not q.lista)
 		var f := ui.flui(); if q.lista: p.add_child(f)
-		for i in q.lista: var o: Dictionary = jogo.cidade.achar(i); if o: f.add_child(ui.ficha(cat.objetos[o.tipo].nome, false, func(): jogo._quer("mostrar", {"x": o.x, "z": o.z})))
+		for i in q.lista: var o: Dictionary = jogo.cidade.achar(i); if o: f.add_child(ui.ficha(cat.objetos[o.tipo].nome, false, func(): jogo._quer("mostrar", {"x": o.x, "z": o.z, "andar": o.andar})))
 		if q.vindo: p.add_child(ui.rot("O técnico está a caminho.", 14, Tela.SUAVE))
 		elif q.lista: p.add_child(ui.ficha("Chamar técnico (%d)" % q.preco, false, _pede("tecnico")))
 	if g:

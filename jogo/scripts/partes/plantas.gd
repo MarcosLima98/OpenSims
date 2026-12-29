@@ -22,8 +22,9 @@ func _marca(q: String) -> Control:
 		else: d.draw_colored_polygon([Vector2(26, 11), Vector2(42, 25), Vector2(10, 25)], c); d.draw_rect(Rect2(14, 25, 24, 15), c))
 	return p
 
-func _meus() -> Array: return jogo.cidade.lotes[int(eu.casa)].objetos.values()
-func _casa_atual() -> Dictionary: var l: Dictionary = jogo.obra.lote(); var p := Planta.copiar(l, _meus(), l.x, l.z, l.x + 14, l.z + 16); p["casa"] = true; return Planta.para_lote(p, l.norte)
+func _meu() -> Lote: return jogo.cidade.lotes[int(eu.casa)]
+func _meus() -> Array: return _meu().nivel(jogo.andar_visto).objetos.values()
+func _casa_atual() -> Dictionary: return Planta.casa(_meu())
 
 func _largar() -> void: mao = {}; if vulto: vulto.queue_free(); vulto = null
 func _pegar(p: Dictionary) -> void:
@@ -43,14 +44,14 @@ func ver(p: Dictionary) -> void:
 	var custo := Planta.preco(p); var faltam: int = p.objetos.filter(func(o): return not cat.objetos.has(o[0])).size(); par(d, "Preço", Interface.milhar(custo)); par(d, "Móveis", str(p.objetos.size()))
 	if faltam: d.add_child(ui.corrido("%d coisas são de mods que esta cidade não tem e vão ficar de fora." % faltam, 260))
 	if casa:
-		var volta := 0; for o in _meus(): volta += roundi(cat.objetos[o.tipo].preco * 0.7)
+		var volta := 0; for o in _meu().todos_objetos(): volta += roundi(cat.objetos[o.tipo].preco * 0.7)
 		par(d, "Venda dos seus móveis", "+" + Interface.milhar(volta)); par(d, "Total", Interface.milhar(custo - volta)); d.add_child(ui.corrido("Substitui a sua casa inteira. Você pode voltar atrás com Desfazer.", 260))
 		var b := ui.forte_botao("Trocar de casa", func(): ui.fechar_janela(); trocar(p)); b.disabled = custo - volta > eu.dinheiro; d.add_child(b); if b.disabled: d.add_child(ui.rot("Faltam pitangas.", 14, Tela.BARRO))
 	else: d.add_child(ui.forte_botao("Colocar", func(): ui.fechar_janela(); _pegar(p); jogo.obra.ferramenta({"f": "colar", "dono": self})))
 	if p.minha: d.add_child(ui.ficha("Apagar", false, func(): ui.confirmar("Apagar " + p.nome, "A planta guardada some do seu computador. A sua casa não muda.", "Apagar", func(): DirAccess.remove_absolute(ProjectSettings.globalize_path(p.arq)); jogo.obra.pintar())))
 
 func trocar(p: Dictionary) -> void: _enviar(Planta.para_lote(p, jogo.obra.lote().norte), 0, 0, true)
-func _enviar(p: Dictionary, x: int, z: int, limpar: bool) -> void: enviar({"t": "colar", "x": x, "z": z, "limpar": limpar, "planta": {"paredes": p.paredes, "pisos": p.pisos, "objetos": p.objetos}}); jogo.som("por")
+func _enviar(p: Dictionary, x: int, z: int, limpar: bool) -> void: enviar({"t": "colar", "x": x, "z": z, "limpar": limpar, "planta": {"paredes": p.paredes, "pisos": p.pisos, "objetos": p.objetos}.merged({"telhado": p.telhado} if p.has("telhado") else {})}); jogo.som("por")
 
 # ---------- na casa ----------
 func _canto() -> Vector2i: var g: Vector2 = jogo.obra.g; return Vector2i(roundi(g.x - mao.l / 2.0), roundi(g.y - mao.p / 2.0))
@@ -74,7 +75,7 @@ func obra_soltar() -> void:
 		_pegar(p); jogo.som("clique"); jogo.obra.ferramenta({"f": "colar", "dono": self})
 	elif mao:
 		var c := _canto()
-		if _dentro(c): _enviar(mao, c.x - l.x, c.y - l.z, false)
+		if _dentro(c): _enviar(Planta.subir(mao, jogo.andar_visto), c.x - l.x, c.y - l.z, false)
 		else: jogo.som("nao")
 
 func tecla(ev: InputEventKey) -> bool:

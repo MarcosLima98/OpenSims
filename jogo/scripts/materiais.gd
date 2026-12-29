@@ -27,6 +27,7 @@ const LISTA := {
 	"linho_mostarda": {"tex": "rough_linen", "tinta": "d8a23f", "pinta": 1.0, "esc": 0.5},
 	"boucle": {"tex": "wool_boucle", "tinta": "e6dccb", "pinta": 1.0, "esc": 0.4},
 	"tronco": {"tex": "bark_brown_02", "tinta": "ffffff", "esc": 1.0, "liso": "6d5846"},
+	"concreto_porao": {"tex": "brushed_concrete", "tinta": "8f867a", "pinta": 0.9, "esc": 2.0, "liso": "857d72"},
 	"morro": {"tinta": "71844a", "rug": 1.0},
 	"terra": {"tex": "brown_mud_leaves_01", "tinta": "ffffff", "esc": 1.5, "liso": "5d4433"},
 	"esmalte": {"tinta": "f4f1ea", "rug": 0.18}, "esmalte_jade": {"tinta": "3f7467", "rug": 0.25},
@@ -54,7 +55,7 @@ static func pegar(k: String) -> Material:
 		elif tipo == "agua":
 			var a := ShaderMaterial.new(); a.shader = load("res://sombras/agua.gdshader"); a.set_shader_parameter("ruido", Verde.ruido()); a.set_shader_parameter("fundo", cor); m = a
 		else:
-			var b: Dictionary = {"cal": LISTA.cal, "int": LISTA.int_creme, "pano": LISTA.linho, "mad": LISTA.nogueira, "tapete": LISTA.tapete, "piso": LISTA.concreto, "boucle": LISTA.boucle, "couro": LISTA.couro, "veludo": {"rug": 0.62}}.get(tipo, {"rug": 0.5}).duplicate(); b.tinta = cor.to_html(false); b.liso = b.tinta
+			var b: Dictionary = {"cal": LISTA.cal, "telha": LISTA.telha, "int": LISTA.int_creme, "pano": LISTA.linho, "mad": LISTA.nogueira, "tapete": LISTA.tapete, "piso": LISTA.concreto, "boucle": LISTA.boucle, "couro": LISTA.couro, "veludo": {"rug": 0.62}}.get(tipo, {"rug": 0.5}).duplicate(); b.tinta = cor.to_html(false); b.liso = b.tinta
 			if tipo == "verniz": b.rug = 0.16
 			if b.has("tex"): b.pinta = 1.0
 			LISTA_VIVA[k] = b; m = _solido(b)

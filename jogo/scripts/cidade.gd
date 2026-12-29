@@ -6,7 +6,7 @@ func montar(c: Dictionary) -> void:
 	cat = c; Lote.cat = c; Objetos.cat = c; LARG = c.mapa.larg; PROF = c.mapa.prof
 	if Objetos.pecas.is_empty(): Objetos.pecas = JSON.parse_string(FileAccess.get_file_as_string("res://arte/pecas.json"))
 	for i in 10: var l = OmniLight3D.new(); l.light_color = Color("ffc98a"); l.omni_attenuation = 1.2; l.light_specular = 0.3; l.visible = false; add_child(l); luzes.append(l)
-	var chao = MeshInstance3D.new(); var pl = PlaneMesh.new(); pl.size = Vector2(900, 900); chao.mesh = pl; var mc = ShaderMaterial.new(); mc.shader = load("res://sombras/chao.gdshader"); mc.set_shader_parameter("ruido", Verde.ruido()); chao.material_override = mc; chao.position = Vector3(LARG / 2.0, -0.02, PROF / 2.0); add_child(chao); _ruas(); _morros()
+	var chao = MeshInstance3D.new(); var pl = PlaneMesh.new(); pl.size = Vector2(900, 900); chao.mesh = pl; var mc = ShaderMaterial.new(); mc.shader = load("res://sombras/chao.gdshader"); mc.set_shader_parameter("ruido", Verde.ruido()); mat_chao = mc; chao.material_override = mc; chao.position = Vector3(LARG / 2.0, -0.02, PROF / 2.0); add_child(chao); _ruas(); _morros()
 
 func na_rua(x: float, z: float, folga := 2.0) -> bool:
 	for r in cat.mapa.ruas: if absf(z - r) <= folga: return true
@@ -67,12 +67,14 @@ func _morros() -> void:
 func lote(d: Dictionary) -> void:
 	var id = int(d.id); var novo = not lotes.has(id)
 	if novo: var l = Lote.new(); lotes[id] = l; add_child(l)
-	lotes[id].atualizar(d)
+	lotes[id].receber(d); refaz_ocupado = true
 	if novo: _entradas(lotes[id])
 
 func objeto(o: Array) -> void:
 	tirar(int(o[0])); var l = int(o[5]); de_objeto[int(o[0])] = l
 	if lotes.has(l): lotes[l].por_objeto(o); lotes[l].regrama = true
+	if lotes.has(l):
+		if cat.objetos[o[1]].get("escada", false): lotes[l].refazer_andares()
 	else:
 		var n = Objetos.criar(o[1], int(o[6]), o[7]); add_child(n); n.transform = Objetos.lugar(o[1], o[2], o[3], 0); soltos[int(o[0])] = {"id": int(o[0]), "tipo": o[1], "x": int(o[2]), "z": int(o[3]), "rot": 0, "cor": int(o[6]), "est": o[7], "no": n, "dentro": false}
 		if o[1] in ["arvore", "ipe", "palmeira", "arbusto"]: n.rotation.y = fmod(o[0] * 2.4, TAU); n.scale = Vector3.ONE * (0.85 + fmod(o[0] * 0.37, 0.4))
@@ -82,15 +84,17 @@ func objeto(o: Array) -> void:
 func tirar(id: int) -> void:
 	if not de_objeto.has(id): return
 	var l: int = de_objeto[id]; de_objeto.erase(id); refaz_ocupado = true
-	if lotes.has(l): lotes[l].tirar_objeto(id)
+	if lotes.has(l):
+		var o: Dictionary = lotes[l].achar(id); lotes[l].tirar_objeto(id)
+		if not o.is_empty() and cat.objetos[o.tipo].get("escada", false): lotes[l].refazer_andares()
 	elif soltos.has(id): soltos[id].no.queue_free(); soltos.erase(id)
 
 func achar(id: int) -> Dictionary:
-	var l: int = de_objeto.get(id, -2); return lotes[l].objetos.get(id, {}) if lotes.has(l) else soltos.get(id, {})
+	var l: int = de_objeto.get(id, -2); return lotes[l].achar(id) if lotes.has(l) else soltos.get(id, {})
 
 func todos() -> Array:
 	var r = soltos.values()
-	for l in lotes.values(): r.append_array(l.objetos.values())
+	for l in lotes.values(): r.append_array(l.todos_objetos())
 	return r
 
 var refaz_ocupado := true
@@ -109,8 +113,8 @@ func lote_em(x: float, z: float) -> Lote:
 
 func na_agua(x: float, z: float) -> bool: var l = lote_em(x, z); return l != null and cat.pisos.get(l.forro_de.get(Vector2i(floori(x), floori(z)), ""), {}).get("agua", false)
 
-func altura(x: float, z: float) -> float:
-	var l = lote_em(x, z); if l: return l.altura(x, z)
+func altura(x: float, z: float, andar := 0) -> float:
+	var l = lote_em(x, z); if l: return l.altura_em(x, z, andar)
 	return 0.09 if na_rua(x, z, 3.0) and not na_rua(x, z, 2.0) else 0.0
 
 func carro_passa(x: int, z: int) -> bool:
@@ -123,27 +127,40 @@ func na_entrada(x: float, z: float) -> bool:
 	for l in lotes.values(): if x > l.dados.x + 13.8 and x < l.dados.x + 16.2 and z > l.dados.z - 1 and z < l.dados.z + 17: return true
 	return false
 
+## O chão some sobre o porão que está sendo visto e nos vãos das escadas que descem.
+func _abrir_chao() -> void:
+	var r := PackedVector4Array()
+	for l: Lote in lotes.values():
+		if l.visto < 0: r.append(Vector4(l.dados.x, l.dados.z, l.dados.x + 14, l.dados.z + 16)); continue
+		if not l.furos: continue
+		var a := Vector2i(999, 999); var b := Vector2i(-1, -1)
+		for q: Vector2i in l.furos: a = a.min(q); b = b.max(q)
+		if (b.x - a.x + 1) * (b.y - a.y + 1) == l.furos.size(): r.append(Vector4(a.x, a.y, b.x + 1, b.y + 1))
+	r.resize(mini(r.size(), 8)); while r.size() < 8: r.append(Vector4.ZERO)
+	mat_chao.set_shader_parameter("buracos", r)
+
 ## Abre o lote que a câmera olha, esconde interiores distantes, planta a grama por perto e acende as luzes mais próximas.
 func passo(dt: float, cam: Vector3, foco: Vector3, dist: float, por_fora: bool, reforma: int) -> void:
-	refazer(); var planta = true
+	refazer(); _abrir_chao(); var planta = true
 	for id in lotes:
 		var l: Lote = lotes[id]; var c = Vector2(l.dados.x + 7, l.dados.z + 8); var d = c.distance_to(Vector2(foco.x, foco.z)); var ali = absf(foco.x - c.x) < 7.6 and absf(foco.z - c.y) < 8.6; var abre = (ali and not por_fora and dist < 34) or reforma == id
-		l.abrir(cam, abre, dt); l.mostrar_dentro(abre or (d < 24 and dist < 30)); if l.grama: l.grama.visible = d < 46
+		if ver_telhado and reforma == id: abre = false
+		l.ver(cam, abre, dt, visto, abre or (d < 24 and dist < 30)); if l.grama: l.grama.visible = d < 46 and l.visto >= 0
 		if l.regrama and planta and d < 40: planta = false; _gramar(l)
 	t_luz -= dt
 	if noite > 0.05 and t_luz <= 0:
 		t_luz = 0.4; var perto = []
 		for o in todos():
 			var lz: Variant = cat.objetos[o.tipo].get("luz")
-			if lz and o.no.visible:
-				var p = Vector3(o.no.position.x, lz[0], o.no.position.z)
+			if lz and o.no.is_visible_in_tree():
+				var p = o.no.global_position + Vector3(0, lz[0], 0)
 				if o.tipo == "poste": p += Basis(Vector3.UP, o.no.rotation.y) * Vector3(0, -0.1, 0.84)
 				perto.append([p.distance_squared_to(foco), p, lz[1]])
-		for l: Lote in lotes.values():
-			if l.dentro_vis and l.cobertos:
+		for l: Lote in lotes.values().reduce(func(r, x): return r + x.niveis(), []):
+			if l.dentro_vis and l.cobertos and l.is_visible_in_tree():
 				var a = Vector2.ZERO
 				for q in l.cobertos: a += Vector2(q) + Vector2(0.5, 0.5)
-				a /= l.cobertos.size(); perto.append([Vector2(foco.x, foco.z).distance_squared_to(a) * 0.5, Vector3(a.x, 2.1, a.y), 7.5])
+				a /= l.cobertos.size(); perto.append([Vector2(foco.x, foco.z).distance_squared_to(a) * 0.5, Vector3(a.x, 2.1 + l.andar * Lote.PE, a.y), 7.5])
 		perto.sort_custom(func(a, b): return a[0] < b[0])
 		for i in luzes.size():
 			luzes[i].visible = i < perto.size()
@@ -157,8 +174,8 @@ func _gramar(l: Lote) -> void:
 	if l.grama: l.grama.queue_free()
 	var x0: float = l.dados.x; var z0: float = l.dados.z
 	var livre = func(p: Vector3) -> bool:
-		var q = Vector2i(floori(p.x), floori(p.z)); if l.cobertos.has(q) or l.forro_de.has(q) or na_rua(p.x, p.z, 3.05) or ocupado.has(q) and not de_folha.has(ocupado[q]): return false
+		var q = Vector2i(floori(p.x), floori(p.z)); if l.cobertos.has(q) or l.forro_de.has(q) or l.furos.has(q) or na_rua(p.x, p.z, 3.05) or ocupado.has(q) and not de_folha.has(ocupado[q]): return false
 		var fx: float = p.x - x0; if fx > 14.25 and fx < 15.75 and (p.z - z0 if l.dados.norte else 16 - (p.z - z0)) > 6.8: return false
 		return not (l.dados.baias and fx < 6.1 and (p.z - z0 if l.dados.norte else 16 - (p.z - z0)) > 11.9)
 	l.grama = Verde.gramado(Vector2(16, 18), livre, 11000, Vector3(x0 + 8, 0, z0 + 8), int(x0 + z0)); l.add_child(l.grama)
-var de_folha := {}
+var de_folha := {}; var mat_chao: ShaderMaterial; var visto := 0; var ver_telhado := false

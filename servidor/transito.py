@@ -1,7 +1,7 @@
 """Carros: entrar, dirigir, estacionar e o piloto automático pelas ruas da cidade."""
 import math
 
-from .caminho import ORTO
+from .caminho import FAIXA, ORTO
 from .mundo import CAT, MAX_CARROS, Carro, Erro, inteiro
 
 RUAS, AVENIDAS = CAT["mapa"]["ruas"], CAT["mapa"]["avenidas"]
@@ -331,7 +331,7 @@ class Transito:
         """Na largada de uma tarefa, decide se vai de carro. Devolve True se vai."""
         if t.viagem is False:
             return False
-        q = self._quer_carro(m, destino)
+        q = self._quer_carro(m, (destino[0], destino[1] % FAIXA))
         if not q:
             if m.carro:
                 self.sair_do_carro(m)

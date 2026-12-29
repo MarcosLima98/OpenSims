@@ -2,6 +2,7 @@
 import heapq
 
 ORTO = ((1, 0), (-1, 0), (0, 1), (0, -1))
+FAIXA = 1000                   # cada andar é uma faixa da mesma grade: z + FAIXA x andar
 DIAG = ((1, 1), (1, -1), (-1, 1), (-1, -1))
 
 
@@ -16,11 +17,12 @@ def aresta(x, z, dx, dz):
     return ("h", x, z)
 
 
-def buscar(inicio, destinos, livre, passa):
+def buscar(inicio, destinos, livre, passa, saltos=None):
     """Devolve a lista de quadrados até o destino mais próximo, ou None.
 
     livre(x, z): o quadrado pode ser pisado.
     passa(x, z, dx, dz): nenhuma parede entre os dois quadrados vizinhos.
+    saltos: quadrado -> [(quadrado, custo)], para as escadas.
     """
     destinos = {d for d in destinos if livre(*d) or d == inicio}
     if not destinos:
@@ -31,7 +33,7 @@ def buscar(inicio, destinos, livre, passa):
     def h(x, z):
         melhor = 1e9
         for a, b in destinos:
-            dx, dz = abs(a - x), abs(b - z)
+            dx, dz = abs(a - x), abs(b % FAIXA - z % FAIXA)
             v = max(dx, dz) + 0.414 * min(dx, dz)
             if v < melhor:
                 melhor = v
@@ -60,6 +62,12 @@ def buscar(inicio, destinos, livre, passa):
             abertos[dx, dz] = (
                 abertos[dx, 0] and abertos[0, dz] and livre(x + dx, z + dz)
                 and passa(x + dx, z, 0, dz) and passa(x, z + dz, dx, 0))
+        for viz, preco in saltos.get(atual, ()) if saltos else ():
+            c = custo[atual] + preco
+            if (livre(*viz) or viz in destinos) and c < custo.get(viz, 1e9):
+                custo[viz] = c
+                veio[viz] = atual
+                heapq.heappush(fila, (c + h(*viz), viz))
         for (dx, dz), ok in abertos.items():
             if not ok:
                 continue

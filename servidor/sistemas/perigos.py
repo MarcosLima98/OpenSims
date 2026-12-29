@@ -47,7 +47,7 @@ class Perigos(Sistema):
         w = self.w
         if acao == "apagar" and o.id in w.objetos:
             for f in self._focos(o.lote):                # apaga também o que está encostado
-                if abs(f.x - o.x) + abs(f.z - o.z) <= 1:
+                if f.andar == o.andar and abs(f.x - o.x) + abs(f.z - o.z) <= 1:
                     w.sumir(f)
             if not self._focos(o.lote):
                 self._parar(o.lote)
@@ -57,7 +57,7 @@ class Perigos(Sistema):
                 self.acender(o)
 
     def acender(self, o):
-        self.w.deixar(self.w.lotes[o.lote], "fogo", o.x, o.z)
+        self.w.deixar(self.w.lotes[o.lote], "fogo", *o.canto)
         self.fogo[o.lote] = 0.0
         self.v.avisar_casa(o.lote, "🔥 Fogo na casa! Clique nas chamas para apagar. " + (
             "O alarme já chamou os bombeiros." if self.tem_alarme(o.lote) else "Os bombeiros foram chamados, mas demoram."))
@@ -85,11 +85,11 @@ class Perigos(Sistema):
             return self.v.avisar_casa(l, "🚒 Os bombeiros chegaram e apagaram o fogo.")
         if not em_casa:
             return
-        onde = {(o.x, o.z) for o in focos}
+        onde = {o.canto for o in focos}
         for x, z in list(onde):
             if len(onde) < MAX_FOGO and sorte.random() < ESPALHA:
                 viz = [(x + dx, z + dz) for dx, dz in ORTO if w.passa(x, z, dx, dz)]
-                viz = [q for q in viz if q not in onde and lote.contem(*q) and w.bloq.get(q) != AGUA]
+                viz = [q for q in viz if q not in onde and lote.contem(*q) and w.existe(q) and w.bloq.get(q) != AGUA]
                 if viz:
                     q = sorte.choice(viz)
                     onde.add(q)
@@ -98,7 +98,7 @@ class Perigos(Sistema):
             o.est["q"] = o.est.get("q", 0) + 1
             if o.est["q"] >= QUEIMA:
                 w.sumir(o)
-                w.sistemas["limpeza"].sujar(lote, o.x, o.z, 2)
+                w.sistemas["limpeza"].sujar(lote, *o.canto, 2)
                 self._seguro(l, o, "O fogo destruiu")
 
     def _seguro(self, l, o, frase):

@@ -3,6 +3,7 @@ import math
 import random
 
 from .carreira import Carreira, ficha_trabalho
+from .caminho import FAIXA
 from .mundo import CAT, HABS, NECS, Erro
 from .transito import Transito
 
@@ -273,15 +274,17 @@ class Vida(Transito, Carreira):
 
     def _andar(self, m, dt):
         """Avança pela rota; devolve True quando chega."""
-        passo = VELOCIDADE * dt
+        passo, na_escada = VELOCIDADE * dt, False
         while m.rota and passo > 0:
-            tx, tz = m.rota[0][0] + 0.5, m.rota[0][1] + 0.5
+            tx, tz, andar = m.rota[0][0] + 0.5, m.rota[0][1] % FAIXA + 0.5, m.rota[0][1] // FAIXA
+            if andar != m.andar and not na_escada:
+                na_escada, passo = True, passo * 0.6     # degrau por degrau
             dx, dz = tx - m.x, tz - m.z
             d = math.hypot(dx, dz)
             if d > 1e-6:
                 m.rot = math.atan2(dx, dz)
             if d <= passo:
-                m.x, m.z = tx, tz
+                m.x, m.z, m.andar = tx, tz, andar
                 m.rota.pop(0)
                 passo -= d
             else:
@@ -436,7 +439,7 @@ class Vida(Transito, Carreira):
 
     # ---------- convivência ----------
     def _perto(self, a, b):
-        if math.hypot(a.x - b.x, a.z - b.z) > ALCANCE:
+        if a.andar != b.andar or math.hypot(a.x - b.x, a.z - b.z) > ALCANCE:
             return False
         (x, z), (x2, z2) = a.quadrado(), b.quadrado()
         dx, dz = x2 - x, z2 - z
@@ -490,7 +493,7 @@ class Vida(Transito, Carreira):
         if not alvo.fila:
             alvo.ouvindo = max(alvo.ouvindo, 1.0)
             alvo.rot = math.atan2(m.x - alvo.x, m.z - alvo.z)
-        if math.hypot(m.x - alvo.x, m.z - alvo.z) > 3.5:
+        if m.andar != alvo.andar or math.hypot(m.x - alvo.x, m.z - alvo.z) > 3.5:
             raise Erro("A conversa foi interrompida.")
         m.pose, m.icone = c.get("pose", "conversar"), c["icone"]
         if c.get("pose") and not alvo.fila:

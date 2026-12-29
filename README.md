@@ -71,6 +71,7 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 - [x] Sete carreiras, com turno, promoção e dois caminhos em cada uma
 - [x] Seis carros para comprar, dirigir e dar carona
 - [x] Reforma com paredes, portas, janelas, pisos, pintura e 42 móveis
+- [x] Casas com porão e até três andares, escadas e escolha de telhado (Page Up e Page Down mudam o andar à vista)
 - [x] Dia e noite, música e sons próprios
 - [x] Multiplayer na mesma cidade, com o servidor conferindo as ações
 - [x] Mods de móveis, ações, carros, pisos, tintas e carreiras, só com dados

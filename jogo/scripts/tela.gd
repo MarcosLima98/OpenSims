@@ -56,8 +56,8 @@ func mola() -> Control: var c := Control.new(); c.size_flags_horizontal = Contro
 func risco() -> ColorRect: var r := ColorRect.new(); r.color = Color("e6dcc4"); r.custom_minimum_size.y = 1; return r
 func prender(c: Control, canto: Control.LayoutPreset, x := 0.0, y := 0.0) -> void:
 	c.set_anchors_preset(canto); c.offset_left = x; c.offset_right = x; c.offset_top = y; c.offset_bottom = y
-	c.grow_horizontal = Control.GROW_DIRECTION_BEGIN if canto in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT] else Control.GROW_DIRECTION_BOTH if canto in [Control.PRESET_CENTER_TOP, Control.PRESET_CENTER_BOTTOM, Control.PRESET_CENTER] else Control.GROW_DIRECTION_END
-	c.grow_vertical = Control.GROW_DIRECTION_BEGIN if canto in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT, Control.PRESET_CENTER_BOTTOM] else Control.GROW_DIRECTION_BOTH if canto in [Control.PRESET_CENTER, Control.PRESET_CENTER_LEFT] else Control.GROW_DIRECTION_END
+	c.grow_horizontal = Control.GROW_DIRECTION_BEGIN if canto in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT, Control.PRESET_CENTER_RIGHT] else Control.GROW_DIRECTION_BOTH if canto in [Control.PRESET_CENTER_TOP, Control.PRESET_CENTER_BOTTOM, Control.PRESET_CENTER] else Control.GROW_DIRECTION_END
+	c.grow_vertical = Control.GROW_DIRECTION_BEGIN if canto in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT, Control.PRESET_CENTER_BOTTOM] else Control.GROW_DIRECTION_BOTH if canto in [Control.PRESET_CENTER, Control.PRESET_CENTER_LEFT, Control.PRESET_CENTER_RIGHT] else Control.GROW_DIRECTION_END
 
 func ficha(t: String, liga: bool, faz: Callable, dica_ := "", tam := 14) -> Button:
 	var b := Button.new(); b.text = t; b.tooltip_text = dica_; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", forte); b.add_theme_font_size_override("font_size", tam); b.pressed.connect(faz)

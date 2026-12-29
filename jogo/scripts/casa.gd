@@ -3,7 +3,7 @@ class_name Casa extends Node3D
 const ALT := 2.75; const ESP := 0.16
 var paredes: Array[Dictionary] = []      # {no, meio, normal, fora, extras}
 var telhado := Node3D.new()
-var recuo := 0.0; var piso_y := 0.2; var vidro := "vidro"; var cor_fora := "cal"; var cor_destaque := "cal_jade"
+var chao_y := 0.0; var recuo := 0.0; var piso_y := 0.2; var vidro := "vidro"; var cor_fora := "cal"; var cor_destaque := "cal_jade"
 
 func montar(fora := "cal", destaque := "cal_jade") -> Casa:
 	cor_fora = fora; cor_destaque = destaque
@@ -172,5 +172,5 @@ func abrir(cam: Vector3, ver_dentro: bool, dt: float) -> void:
 		var c: float = p.corte
 		c = lerpf(minf(c, 3.2), minf(alvo, 3.2), 1.0 - exp(-dt * 9.0)) if alvo < 50.0 or c < 3.1 else 100.0
 		p.corte = c
-		(p.no as MeshInstance3D).set_instance_shader_parameter("corte", c)
+		(p.no as MeshInstance3D).set_instance_shader_parameter("corte", c + chao_y if c < 50.0 else 100.0)
 		for e: Node3D in p.extras: e.visible = c > 2.4

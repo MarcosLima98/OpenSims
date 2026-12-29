@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import catalogo, sistemas
-from .caminho import ORTO, aresta, buscar
+from .caminho import FAIXA, ORTO, aresta, buscar
 
 RAIZ = Path(__file__).resolve().parent.parent
 CAT = catalogo.ler(RAIZ / "cliente" / "catalogo")
@@ -23,13 +23,17 @@ PAREDE, PORTA, JANELA = 1, 2, 3               # 4 é o pedido de pintar
 CERCA, PORTAO, MURETA = 5, 6, 7               # baixos: não fecham cômodo nem ganham telhado
 MUROS = {PAREDE: "parede", PORTA: "porta", JANELA: "janela", CERCA: "cerca", PORTAO: "portao", MURETA: "mureta"}   # tipo -> preço
 ABERTOS = (None, PORTA, PORTAO)               # por onde se passa a pé
+TELHADO = ("duas", 0, 1)
+PORAO, ULTIMO = -1, 2                        # andares que uma casa pode ter; 0 é o térreo
+BALANCO = 2                                  # quantos quadrados o andar de cima pode avançar além do cômodo de baixo
 AGUA = -1                                     # em Mundo.bloq, no lugar do id de um objeto
 CORES_APARENCIA = re.compile(r"^#[0-9a-f]{6}$")
 VERSAO = 3
 # Versão de cada parte da cidade salva. Para mudar uma, aumente o número e ponha em CONVERSORES[parte, versão antiga]
 # uma função que recebe o arquivo inteiro e o deixa no formato seguinte. As partes não dependem umas das outras.
-FORMATOS = {"lotes": 2, "objetos": 1, "moradores": 1, "carros": 1}
-CONVERSORES = {("lotes", 1): lambda d: None}  # 2: cercas, portões, muretas e piscinas; os lotes antigos já servem
+FORMATOS = {"lotes": 3, "objetos": 1, "moradores": 1, "carros": 1}
+CONVERSORES = {("lotes", 1): lambda d: None,   # 2: cercas, portões, muretas e piscinas; os lotes antigos já servem
+               ("lotes", 2): lambda d: None}   # 3: andares, somados em z, e telhado; os antigos têm só o térreo
 MAX_CARROS = 2                 # por casa
 
 
@@ -52,6 +56,21 @@ def acabamento(tipo, v):
     return v
 
 
+def grade_z(v, lo, hi):
+    """Confere um z que já traz o andar: z + FAIXA x andar."""
+    v = inteiro(v, FAIXA * PORAO, FAIXA * (ULTIMO + 1) - 1)
+    inteiro(v % FAIXA, lo, hi)
+    return v
+
+
+def telhado(v):
+    """Confere [tipo, cor, altura]."""
+    c = CAT["telhados"]
+    if not isinstance(v, (list, tuple)) or len(v) != 3 or not isinstance(v[0], str) or v[0] not in c["tipos"]:
+        raise Erro("Esse telhado não existe.")
+    return v[0], inteiro(v[1], 0, len(c["cores"]) - 1), inteiro(v[2], 0, len(c["alturas"]) - 1)
+
+
 def preco_piso(tipo):
     return CAT["pisos"][tipo].get("preco", CAT["precos"]["piso"])
 
@@ -70,6 +89,9 @@ def resumo(token):
 COM_BAIAS = {"garagem", "teatro", "radio", "clinica", "biblioteca", "mercado", "parque"}
 
 
+FRENTE = ((0, 1), (1, 0), (0, -1), (-1, 0))    # para onde olha um objeto em cada giro
+
+
 class Lote:
     def __init__(self, id, x, z, tipo, nome, norte):
         self.id, self.x, self.z = id, x, z
@@ -80,9 +102,10 @@ class Lote:
         self.lugar = ""                       # apelido dos lotes públicos, usado pelas carreiras
         self.paredes = {}                     # (o, x, z) -> [tipo, cor]
         self.pisos = {}                       # (x, z) -> piso
+        self.telhado = TELHADO                # tipo, cor e altura
 
     def contem(self, x, z):
-        return self.x <= x < self.x + LOTE_L and self.z <= z < self.z + LOTE_P
+        return self.x <= x < self.x + LOTE_L and self.z <= z % FAIXA < self.z + LOTE_P
 
     @property
     def rua(self):
@@ -98,7 +121,7 @@ class Lote:
 
     def contem_aresta(self, o, x, z):
         lx, lz = (LOTE_L, LOTE_P - 1) if o == "v" else (LOTE_L - 1, LOTE_P)
-        return self.x <= x <= self.x + lx and self.z <= z <= self.z + lz
+        return self.x <= x <= self.x + lx and self.z <= z % FAIXA <= self.z + lz
 
 
 class Objeto:
@@ -117,9 +140,26 @@ class Objeto:
         c = self.cat
         return (c["d"], c["w"]) if self.rot % 2 else (c["w"], c["d"])
 
+    @property
+    def canto(self):
+        """O primeiro quadrado, com o andar."""
+        return self.x, self.z + FAIXA * self.andar
+
     def quadrados(self):
         w, d = self.tamanho()
-        return [(self.x + i, self.z + j) for i in range(w) for j in range(d)]
+        x, z = self.canto
+        return [(x + i, z + j) for i in range(w) for j in range(d)]
+
+    def ocupa(self):
+        """Como quadrados(), mas a escada também ocupa o vão no andar de cima."""
+        qs = self.quadrados()
+        return qs + [(x, z + FAIXA) for x, z in qs] if self.cat.get("escada") else qs
+
+    def pontas(self):
+        """Da escada: de onde se sobe, os degraus na ordem e aonde se chega."""
+        fx, fz = FRENTE[self.rot]
+        qs = sorted(self.quadrados(), key=lambda q: -(q[0] * fx + q[1] * fz))
+        return (qs[0][0] + fx, qs[0][1] + fz), qs, (qs[-1][0] - fx, qs[-1][1] - fz + FAIXA)
 
     def centro(self):
         w, d = self.tamanho()
@@ -165,7 +205,7 @@ class Morador:
         self.hist = {}                        # carreira -> nível já alcançado
 
     def quadrado(self):
-        return int(self.x), int(self.z)
+        return int(self.x), int(self.z) + FAIXA * self.andar
 
     def publico(self):
         return {"id": self.id, "nome": self.nome, "ap": self.ap, "npc": self.npc, "casa": self.casa}
@@ -253,29 +293,48 @@ class Mundo:
         self.bloq = {}
         for o in self.objetos.values():
             if not o.cat.get("passa"):
-                for q in o.quadrados():
+                for q in o.ocupa():
                     self.bloq[q] = o.id
         for l in self.lotes.values():
             for q, t in l.pisos.items():
                 if CAT["pisos"][t].get("agua"):
                     self.bloq[q] = AGUA
         self.muros = {a: v[0] for l in self.lotes.values() for a, v in l.paredes.items()}
+        self.altos = {q for l in self.lotes.values() for q in l.pisos if not 0 <= q[1] < FAIXA}   # fora do térreo só se pisa onde há piso
+        self.degraus, self.saltos = set(), {}
+        for o in self.objetos.values():
+            if o.cat.get("escada"):
+                self._ligar_escada(o)
+
+    def _ligar_escada(self, o):
+        baixo, qs, cima = o.pontas()
+        self.degraus.update(o.ocupa())
+        aberto = lambda q, v: self.muros.get(aresta(*q, v[0] - q[0], v[1] - q[1])) in ABERTOS
+        pontas = [q for q, ok in ((baixo, aberto(qs[0], baixo)), (cima, aberto((qs[-1][0], qs[-1][1] + FAIXA), cima))) if ok]
+        for q in pontas:
+            self.saltos.setdefault(q, []).extend((p, len(qs) + 2.0) for p in pontas if p != q)
+        for x, z in o.ocupa():                    # quem parou no meio da escada sai por uma das pontas
+            self.saltos[x, z] = [(p, 3.0) for p in pontas]
+
+    def existe(self, q):
+        """Tem chão nesse quadrado? No térreo sempre tem."""
+        return 0 <= q[1] < FAIXA or q in self.altos
 
     def livre(self, x, z):
-        return 0 <= x < LARG and 0 <= z < PROF and (x, z) not in self.bloq \
+        return 0 <= x < LARG and (0 <= z < PROF or (x, z) in self.altos) and (x, z) not in self.bloq \
             and (x, z) not in self.bloq_carro
 
     def passa(self, x, z, dx, dz):
-        return self.muros.get(aresta(x, z, dx, dz)) in ABERTOS
+        return self.muros.get(aresta(x, z, dx, dz)) in ABERTOS and (x, z) not in self.degraus and (x + dx, z + dz) not in self.degraus
 
     def rota(self, inicio, destinos):
-        return buscar(inicio, destinos, self.livre, self.passa)
+        return buscar(inicio, destinos, self.livre, self.passa, self.saltos)
 
     def quadrados_uso(self, o):
         """Quadrados de onde se usa o objeto: primeiro a frente, depois os lados."""
         qs = o.quadrados()
         dentro = set(qs)
-        fx, fz = ((0, 1), (1, 0), (0, -1), (-1, 0))[o.rot]
+        fx, fz = FRENTE[o.rot]
         frente, lados = set(), set()
         for x, z in qs:
             for dx, dz in ORTO:
@@ -404,7 +463,7 @@ class Mundo:
         l = self.lotes.get(m.casa)
         l = l or next(p for p in self.lotes.values() if p.lugar == "praca")
         x, z = l.x + LOTE_L // 2, l.z + 17 if l.norte else l.z - 2
-        m.x, m.z, m.y = x + 0.5, z + 0.5, 0.0
+        m.x, m.z, m.y, m.andar = x + 0.5, z + 0.5, 0.0, 0
 
     def gente(self, lote):
         return [m for m in self.moradores.values() if m.casa == lote]
@@ -415,7 +474,7 @@ class Mundo:
 
     def deixar(self, lote, tipo, x, z, cor=0):
         """Põe algo solto no chão, como sujeira ou fogo. Pode ficar por cima de móveis."""
-        o = Objeto(self.novo_id(), tipo, x, z, 0, lote.id, cor)
+        o = Objeto(self.novo_id(), tipo, x, z % FAIXA, 0, lote.id, cor, andar=z // FAIXA)
         self.objetos[o.id] = o
         self.novos_obj.add(o.id)
         return o
@@ -441,7 +500,7 @@ class Mundo:
         return self.lotes[m.casa]
 
     def _conferir_lugar(self, lote, o, ignorar=None):
-        qs = o.quadrados()
+        qs = o.ocupa()
         if not all(lote.contem(*q) for q in qs):
             raise Erro("Não cabe no seu lote.")
         if o.cat.get("passa"):
@@ -471,7 +530,7 @@ class Mundo:
 
     def retrato(self, lote):
         """Como a casa está agora, em valores que podem ser comparados e guardados."""
-        return {"dinheiro": lote.dinheiro, "paredes": {k: tuple(v) for k, v in lote.paredes.items()}, "pisos": dict(lote.pisos),
+        return {"dinheiro": lote.dinheiro, "paredes": {k: tuple(v) for k, v in lote.paredes.items()}, "pisos": dict(lote.pisos), "telhado": lote.telhado,
                 "objetos": {o.id: (o.tipo, o.x, o.z, o.rot, o.cor, o.andar, dict(o.est)) for o in self.objetos.values() if o.lote == lote.id}}
 
     def construir(self, m, p):
@@ -489,10 +548,12 @@ class Mundo:
         eram = {i: self.objetos[i] for i in antes["objetos"]}
         try:
             yield
+            self.refazer()
+            self.conferir_andares(lote)
         except Erro:
             lote.dinheiro = antes["dinheiro"]
             lote.paredes = {k: list(v) for k, v in antes["paredes"].items()}
-            lote.pisos = antes["pisos"]
+            lote.pisos, lote.telhado = antes["pisos"], antes["telhado"]
             for i in [o.id for o in self.objetos.values() if o.lote == lote.id and o.id not in eram]:
                 del self.objetos[i]
             for i, o in eram.items():
@@ -500,9 +561,8 @@ class Mundo:
                 self.objetos[i] = o
             self.refazer()
             raise
-        self.refazer()
         depois = self.retrato(lote)
-        if any(antes[k] != depois[k] for k in ("dinheiro", "paredes", "pisos")):
+        if any(antes[k] != depois[k] for k in ("dinheiro", "paredes", "pisos", "telhado")):
             self.sujo_lotes.add(lote.id)
         for i in {**antes["objetos"], **depois["objetos"]}:
             if i not in depois["objetos"]:
@@ -520,13 +580,70 @@ class Mundo:
         self._conferir_lugar(lote, o, o.id)
         self.objetos[o.id] = o
         if not o.cat.get("passa"):
-            self.bloq.update(dict.fromkeys(o.quadrados(), o.id))
+            self.bloq.update(dict.fromkeys(o.ocupa(), o.id))
 
     def conferir_muro(self, a):
         o, x, z = a
         q = self.bloq.get((x, z))
         if q is not None and q == self.bloq.get((x - 1, z) if o == "v" else (x, z - 1)):
             raise Erro("A parede não pode cortar a piscina." if q == AGUA else "Tem um móvel no caminho da parede.")
+
+    @staticmethod
+    def fechados(lote, andar):
+        """Quadrados do andar que as paredes fecham: os que não alcançam a borda do lote."""
+        base = FAIXA * andar
+        muro = {a for a, v in lote.paredes.items() if v[0] < CERCA}
+        x0, z0, x1, z1 = lote.x - 1, lote.z - 1 + base, lote.x + LOTE_L, lote.z + LOTE_P + base
+        fora, f = {(x0, z0)}, [(x0, z0)]
+        while f:
+            x, z = f.pop()
+            for dx, dz in ORTO:
+                q = (x + dx, z + dz)
+                if x0 <= q[0] <= x1 and z0 <= q[1] <= z1 and q not in fora and aresta(x, z, dx, dz) not in muro:
+                    fora.add(q)
+                    f.append(q)
+        return {(x, z) for x in range(x0 + 1, x1) for z in range(z0 + 1, z1) if (x, z) not in fora}
+
+    def conferir_andares(self, lote):
+        """O que está fora do térreo precisa de chão, apoio e escada para quem está lá."""
+        objetos = [o for o in self.objetos.values() if o.lote == lote.id]
+        for o in objetos:
+            if o.cat.get("escada"):
+                baixo, _, cima = o.pontas()
+                if o.andar >= ULTIMO:
+                    raise Erro("Não dá para subir mais do que isso.")
+                if not lote.contem(*baixo) or not lote.contem(*cima):
+                    raise Erro("A escada precisa de espaço nas duas pontas.")
+                if not self.existe(baixo) or not self.existe(cima):
+                    raise Erro("A escada precisa de chão nas duas pontas.")
+                if any(self.bloq.get(q) == AGUA for q in (baixo, cima)):
+                    raise Erro("A escada não pode dar na piscina.")
+        fora = {z // FAIXA for _, z in lote.pisos} | {z // FAIXA for _, _, z in lote.paredes} | {o.andar for o in objetos}
+        for a in sorted(fora - {0}):
+            pisos = {q for q in lote.pisos if q[1] // FAIXA == a}
+            if any(CAT["pisos"][lote.pisos[q]].get("agua") for q in pisos):
+                raise Erro("Piscina só no térreo.")
+            if a > 0:
+                apoio = {(x, z + FAIXA) for x, z in self.fechados(lote, a - 1)}
+                for _ in range(BALANCO):
+                    apoio |= {(x + dx, z + dz) for x, z in apoio for dx, dz in ORTO}
+                if not pisos <= apoio:
+                    raise Erro("O andar de cima precisa de um cômodo fechado embaixo.")
+            elif any(self.bloq.get((x, z + FAIXA)) == AGUA for x, z in pisos):
+                raise Erro("Não dá para cavar embaixo da piscina.")
+            for o, x, z in lote.paredes:
+                if z // FAIXA == a and not {(x, z), (x - 1, z) if o == "v" else (x, z - 1)} & (pisos | self.degraus):
+                    raise Erro("Faça o piso deste andar antes das paredes.")
+            for o in objetos:
+                if o.andar == a and not set(o.quadrados()) <= pisos:
+                    raise Erro("Falta piso embaixo de um móvel.")
+        for p in self.moradores.values():
+            q = p.quadrado()
+            if p.online and p.andar and lote.contem(*q) and not (q in self.degraus or q in self.altos and self.tem_escada(lote, p.andar)):
+                raise Erro("Tem alguém no outro andar.")
+
+    def tem_escada(self, lote, andar):
+        return any(z // FAIXA == andar and lote.contem(x, z) for x, z in self.degraus)
 
     def conferir_agua(self, lote, pisos):
         """Piscina nova precisa de lugar livre, e a antiga só sai sem ninguém dentro."""
@@ -548,20 +665,23 @@ class Mundo:
         op = p.get("op")
         if op in ("comprar", "mover"):
             x, z, rot = inteiro(p.get("x"), 0, LARG), inteiro(p.get("z"), 0, PROF), inteiro(p.get("rot"), 0, 3)
+            andar = inteiro(p.get("andar", 0), PORAO, ULTIMO)
             if op == "comprar":
                 c = CAT["objetos"].get(p.get("tipo")) if isinstance(p.get("tipo"), str) else None
                 if not c or c.get("publico"):
                     raise Erro("Isso não está à venda.")
-                o = Objeto(0, p["tipo"], x, z, rot, lote.id, acabamento(p["tipo"], p.get("cor", 0)))
+                o = Objeto(0, p["tipo"], x, z, rot, lote.id, acabamento(p["tipo"], p.get("cor", 0)), andar=andar)
                 self._conferir_lugar(lote, o)
                 self.mexer(m, -c["preco"])
                 o.id = self.novo_id()
                 self.objetos[o.id] = o
+                self._patamar(m, lote, o)
             else:
                 o = self._meu_objeto(m, p.get("id"))
-                teste = Objeto(0, o.tipo, x, z, rot, lote.id)
+                teste = Objeto(0, o.tipo, x, z, rot, lote.id, andar=andar if "andar" in p else o.andar)
                 self._conferir_lugar(lote, teste, o.id)
-                o.x, o.z, o.rot = x, z, rot
+                o.x, o.z, o.rot, o.andar = x, z, rot, teste.andar
+                self._patamar(m, lote, o)
         elif op == "acabar":                  # trocar cor e material é de graça
             o = self._meu_objeto(m, p.get("id"))
             o.cor = acabamento(o.tipo, p.get("cor"))
@@ -571,10 +691,20 @@ class Mundo:
             self.mexer(m, round(o.cat["preco"] * 0.7))
         elif op == "paredes":
             self._paredes(m, lote, p)
+        elif op == "telhado":                 # também de graça
+            lote.telhado = telhado(p.get("telhado"))
         elif op == "pisos":
             self._pisos(m, lote, p)
         else:
             raise Erro("Pedido inválido.")
+
+    def _patamar(self, m, lote, o):
+        """A escada nova já vem com o quadrado de chegada, se faltar."""
+        if o.cat.get("escada") and o.andar < ULTIMO:
+            q = o.pontas()[2]
+            if q[1] >= FAIXA and q not in lote.pisos and lote.contem(*q):
+                lote.pisos[q] = "madeira"
+                self.mexer(m, -preco_piso("madeira"))
 
     def _paredes(self, m, lote, p):
         tipo = inteiro(p.get("tipo"), 0, 7)   # 0 derruba, 4 só pinta
@@ -587,7 +717,7 @@ class Mundo:
         for a in lista:
             if not isinstance(a, list) or len(a) != 3 or a[0] not in ("h", "v"):
                 raise Erro("Pedido inválido.")
-            a = (a[0], inteiro(a[1], 0, LARG), inteiro(a[2], 0, PROF))
+            a = (a[0], inteiro(a[1], 0, LARG), grade_z(a[2], 0, PROF))
             if not lote.contem_aresta(*a):
                 raise Erro("Fora do seu lote.")
             atual = lote.paredes.get(a)
@@ -623,7 +753,7 @@ class Mundo:
         for q in lista:
             if not isinstance(q, list) or len(q) != 2:
                 raise Erro("Pedido inválido.")
-            q = (inteiro(q[0], 0, LARG), inteiro(q[1], 0, PROF))
+            q = (inteiro(q[0], 0, LARG), grade_z(q[1], 0, PROF))
             if not lote.contem(*q):
                 raise Erro("Fora do seu lote.")
             if lote.pisos.get(q) != tipo:
@@ -643,7 +773,7 @@ class Mundo:
                 "baias": l.lugar in COM_BAIAS,
                 "vago": l.tipo == "casa" and not self.gente(l.id),
                 "paredes": [[*k, *v] for k, v in l.paredes.items()],
-                "pisos": [[*k, v] for k, v in l.pisos.items()]}
+                "pisos": [[*k, v] for k, v in l.pisos.items()], "telhado": l.telhado}
 
     def gravar(self):
         if not self.arquivo:
@@ -693,6 +823,10 @@ class Mundo:
             n.dinheiro, n.aberta, n.lugar = l["dinheiro"], l["aberta"], l.get("lugar", "")
             tintas = len(CAT["tintas"])
             n.paredes = {(o, x + dx, z): [t, c if c < tintas else 0] for o, x, z, t, c in l["paredes"]}
+            try:
+                n.telhado = telhado(l.get("telhado", TELHADO))
+            except Erro:                      # cor ou tipo que saiu do catálogo
+                pass
             for x, z, t in l["pisos"]:
                 if t in CAT["pisos"]:
                     n.pisos[x + dx, z] = t

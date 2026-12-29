@@ -1,5 +1,6 @@
 """Copiar cômodos e trocar a casa por uma pronta. A planta vem do jogador e é conferida e cobrada aqui."""
-from ..mundo import CAT, LOTE_L, LOTE_P, MUROS, Erro, Objeto, acabamento, inteiro, preco_piso
+from ..caminho import FAIXA
+from ..mundo import CAT, LOTE_L, LOTE_P, MUROS, Erro, Objeto, acabamento, grade_z, inteiro, preco_piso, telhado
 from . import Sistema
 
 MAX_OBJ = 120
@@ -24,7 +25,7 @@ class Plantas(Sistema):
         if not isinstance(pl, dict):
             raise Erro("Essa planta não vale.")
         x0, z0 = lote.x + inteiro(p.get("x"), 0, LOTE_L), lote.z + inteiro(p.get("z"), 0, LOTE_P)
-        paredes, pisos, objetos = lista(pl, "paredes", 512, 5), lista(pl, "pisos", LOTE_L * LOTE_P, 3), lista(pl, "objetos", MAX_OBJ, 5)
+        paredes, pisos, objetos = lista(pl, "paredes", 1024, 5), lista(pl, "pisos", 3 * LOTE_L * LOTE_P, 3), lista(pl, "objetos", MAX_OBJ, 5)
         if not (paredes or pisos or objetos):
             raise Erro("Não tem nada para copiar aí.")
         fora, pr = 0, CAT["precos"]
@@ -33,11 +34,13 @@ class Plantas(Sistema):
             with w.obra(m, lote):
                 if p.get("limpar") is True:
                     self._limpar(m, lote, lugares)
+                    if "telhado" in pl:
+                        lote.telhado = telhado(pl["telhado"])
                 custo = 0
                 for o, x, z, tipo, cor in paredes:
                     if o not in ("h", "v"):
                         raise Erro("Essa planta não vale.")
-                    a = (o, x0 + inteiro(x, 0, LOTE_L), z0 + inteiro(z, 0, LOTE_P))
+                    a = (o, x0 + inteiro(x, 0, LOTE_L), z0 + grade_z(z, 0, LOTE_P))
                     v = [inteiro(tipo, 1, 7), inteiro(cor, 0, 99)]
                     if v[0] not in MUROS:
                         raise Erro("Essa planta não vale.")
@@ -53,7 +56,7 @@ class Plantas(Sistema):
                     lote.paredes[a] = v
                 chao = {}
                 for x, z, tipo in pisos:
-                    q = (x0 + inteiro(x, 0, LOTE_L), z0 + inteiro(z, 0, LOTE_P))
+                    q = (x0 + inteiro(x, 0, LOTE_L), z0 + grade_z(z, 0, LOTE_P))
                     if not lote.contem(*q):
                         raise Erro("Não cabe no seu lote.")
                     if not isinstance(tipo, str) or tipo not in CAT["pisos"]:
@@ -74,13 +77,14 @@ class Plantas(Sistema):
                         continue
                     if c.get("publico"):
                         raise Erro("Isso não está à venda.")
-                    w.por(lote, Objeto(w.novo_id(), tipo, x0 + inteiro(x, 0, LOTE_L), z0 + inteiro(z, 0, LOTE_P),
-                                       inteiro(rot, 0, 3), lote.id, acabamento(tipo, cor)))
+                    z = grade_z(z, 0, LOTE_P)
+                    w.por(lote, Objeto(w.novo_id(), tipo, x0 + inteiro(x, 0, LOTE_L), z0 + z % FAIXA,
+                                       inteiro(rot, 0, 3), lote.id, acabamento(tipo, cor), andar=z // FAIXA))
                     custo += c["preco"]
                 w.mexer(m, -custo)
         except Erro:
             for quem, onde in lugares.items():
-                quem.x, quem.z, quem.y = onde
+                quem.x, quem.z, quem.y, quem.andar = onde
             raise
         for quem in lugares:                                 # só agora, com a casa pronta
             for t in list(quem.fila):
@@ -98,7 +102,8 @@ class Plantas(Sistema):
             raise Erro("Apague o fogo primeiro.")
         for q in w.moradores.values():
             if q.online and not q.carro and lote.contem(*q.quadrado()):
-                lugares[q] = (q.x, q.z, q.y)
+                lugares[q] = (q.x, q.z, q.y, q.andar)
+                q.andar = 0
                 q.x = lote.x + 2.5 + len(lugares) % 10
                 q.z, q.y = (lote.z + 17 if lote.norte else lote.z - 2) + 0.5, 0.0
         for o in meus:

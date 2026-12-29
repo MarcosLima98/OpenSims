@@ -5,7 +5,14 @@ var jogo: Node; var ui: Interface; var ativa = false; var aba = "descanso"; var 
 func _ready() -> void:
 	var mm = MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = BoxMesh.new(); marcas.multimesh = mm; var m = StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; marcas.material_override = m; marcas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(marcas)
 
-func lote() -> Dictionary: return jogo.lotes.get(int(jogo.eu.casa), {}) if jogo.eu.get("casa") != null else {}
+## A minha casa, só com as paredes e os pisos do andar que está sendo visto.
+func lote() -> Dictionary:
+	var d: Dictionary = jogo.lotes.get(int(jogo.eu.casa), {}) if jogo.eu.get("casa") != null else {}; if not d: return d
+	if not is_same(d, _bruto) or _qual != jogo.andar_visto: _bruto = d; _qual = jogo.andar_visto; _meu = Lote.do_andar(d, _qual)
+	return _meu
+var _bruto := {}; var _qual := 0; var _meu := {}
+## Soma o andar no z de cada item [.., x, z], para enviar.
+func _subir(l: Array, i: int) -> Array: return l.map(func(a): var b: Array = a.duplicate(); b[i] += jogo.andar_visto * Lote.FAIXA; return b)
 
 func abrir() -> void:
 	if not lote(): return ui.aviso("Você ainda não tem casa para reformar.")
@@ -45,6 +52,7 @@ func pintar() -> void:
 	var P: Dictionary = cat.precos; dica.text = "Clique em um móvel da sua casa para mover, girar ou vender."
 	if aba == "estrutura":
 		for q in [["Parede", "parede", P.parede, Color(cat.tintas[0])], ["Porta", "porta", P.porta, Tela.JADE], ["Janela", "janela", P.janela, Color("a9c9ce")], ["Cerca", "cerca", P.cerca, Color("a98a5f")], ["Portão", "portao", P.portao, Color("8a6a48")], ["Mureta", "mureta", P.mureta, Color("b8b2a5")], ["Derrubar", "derrubar", null, Tela.BARRO]]: item.call(q[0], q[2], f.get("f") == q[1], am.call(q[3]), {"f": q[1]})
+		for k in cat.objetos: if cat.objetos[k].get("cat", "") == "estrutura": item.call(cat.objetos[k].nome, cat.objetos[k].preco, f.get("tipo", "") == k and not f.has("mover"), _foto(k), {"f": "por", "tipo": k})
 		for i in cat.tintas.size(): item.call("Pintar", P.pintura, f.get("f") == "pintar" and f.cor == i, am.call(Color(cat.tintas[i])), {"f": "pintar", "cor": i})
 		dica.text = {"parede": "Arraste em linha reta para erguer paredes.", "porta": "Clique em uma parede para abrir uma porta.", "janela": "Clique em uma parede para abrir uma janela.", "cerca": "Arraste em linha reta para cercar.", "portao": "Clique em uma cerca ou mureta para abrir um portão.", "mureta": "Arraste em linha reta para fazer uma mureta.", "derrubar": "Clique ou arraste sobre as paredes para derrubar.", "pintar": "Clique ou arraste sobre as paredes para pintar."}.get(f.get("f", ""), "O telhado aparece sozinho sobre cômodos fechados.")
 	elif aba == "pisos":
@@ -54,6 +62,7 @@ func pintar() -> void:
 	else:
 		for k in cat.objetos: var o: Dictionary = cat.objetos[k]; if o.get("cat", "") == aba and not o.get("publico", false): item.call(o.nome, o.preco, f.get("tipo", "") == k and not f.has("mover"), _foto(k), {"f": "por", "tipo": k})
 		if f.get("f") == "por": dica.text = "Clique para colocar. R gira, C troca a cor, Esc larga."
+	if f.get("tipo", "") == "escada" and f.f == "por": dica.text = "Clique para colocar a escada, que sobe para o andar de cima. R gira, Esc larga."
 	if f.get("f") == "acabar": dica.text = "Escolha a cor e o material. É de graça, e a mudança aparece na hora."
 	_paleta()
 
@@ -104,7 +113,8 @@ func _quadrados() -> Array:
 func _canto() -> Vector2i: var t = Objetos.tamanho(f.tipo, rot); return Vector2i(roundi(g.x - t.x / 2), roundi(g.y - t.y / 2))
 func _cabe(c: Vector2i) -> bool:
 	var l = lote(); var t = Objetos.tamanho(f.tipo, rot); var passa: bool = jogo.cat.objetos[f.tipo].get("passa", false); if c.x < l.x or c.y < l.z or c.x + t.x > l.x + 14 or c.y + t.y > l.z + 16: return false
-	for o in jogo.cidade.lotes[int(l.id)].objetos.values(): if o.id != f.get("mover", 0) and jogo.cat.objetos[o.tipo].get("passa", false) == passa: var q = Objetos.tamanho(o.tipo, o.rot); if c.x < o.x + q.x and c.x + t.x > o.x and c.y < o.z + q.y and c.y + t.y > o.z: return false
+	var n: Lote = jogo.cidade.lotes[int(l.id)].nivel(jogo.andar_visto); for x in int(t.x): for y in int(t.y): if n.furos.has(c + Vector2i(x, y)): return false
+	for o in n.objetos.values(): if o.id != f.get("mover", 0) and jogo.cat.objetos[o.tipo].get("passa", false) == passa: var q = Objetos.tamanho(o.tipo, o.rot); if c.x < o.x + q.x and c.x + t.x > o.x and c.y < o.z + q.y and c.y + t.y > o.z: return false
 	return not l.paredes.any(func(p): return (p[1] > c.x and p[1] < c.x + t.x and p[2] >= c.y and p[2] < c.y + t.y) if p[0] == "v" else (p[2] > c.y and p[2] < c.y + t.y and p[1] >= c.x and p[1] < c.x + t.x))
 
 func _fantasma(k: String) -> void:
@@ -114,6 +124,7 @@ func _fantasma(k: String) -> void:
 
 func _process(_dt: float) -> void:
 	if not ativa: return
+	position.y = jogo.andar_visto * Lote.PE
 	var mm = marcas.multimesh; var ts = []; var m: StandardMaterial3D = marcas.material_override; m.albedo_color = Color(0.4, 0.75, 0.45, 0.45)
 	if f and g != Vector2.INF:
 		if f.has("dono"): _fantasma(""); ts = f.dono.obra_marcas(m)
@@ -138,10 +149,10 @@ func soltar(px: Vector2) -> void:
 	match f.f:
 		"por":
 			var c = _canto(); if not _cabe(c): jogo.som("nao"); return
-			var d = {"t": "construir", "op": "mover" if f.has("mover") else "comprar", "tipo": f.tipo, "x": c.x, "z": c.y, "rot": rot, "cor": cor}; if f.has("mover"): d["id"] = f.mover
+			var d = {"t": "construir", "op": "mover" if f.has("mover") else "comprar", "tipo": f.tipo, "x": c.x, "z": c.y, "andar": jogo.andar_visto, "rot": rot, "cor": cor}; if f.has("mover"): d["id"] = f.mover
 			jogo.rede.enviar(d); jogo.som("por"); if f.has("mover"): ferramenta({})
-		"piso": var l = _quadrados(); if l: jogo.rede.enviar({"t": "construir", "op": "pisos", "tipo": f.piso if f.piso else null, "lista": l}); jogo.som("por")
-		_: var l = _arestas(); if l: jogo.rede.enviar({"t": "construir", "op": "paredes", "tipo": {"parede": 1, "porta": 2, "janela": 3, "derrubar": 0, "pintar": 4, "cerca": 5, "portao": 6, "mureta": 7}[f.f], "cor": f.get("cor", 0), "lista": l}); jogo.som("por")
+		"piso": var l = _quadrados(); if l: jogo.rede.enviar({"t": "construir", "op": "pisos", "tipo": f.piso if f.piso else null, "lista": _subir(l, 1)}); jogo.som("por")
+		_: var l = _arestas(); if l: jogo.rede.enviar({"t": "construir", "op": "paredes", "tipo": {"parede": 1, "porta": 2, "janela": 3, "derrubar": 0, "pintar": 4, "cerca": 5, "portao": 6, "mureta": 7}[f.f], "cor": f.get("cor", 0), "lista": _subir(l, 2)}); jogo.som("por")
 	ini = Vector2.INF; pega = []
 func _escolher(px: Vector2) -> void:
 	var o: Dictionary = jogo.objeto_em(px, true); if not o: return

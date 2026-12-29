@@ -58,6 +58,7 @@
   "elevador":{"nome":"Elevador da garagem","publico":true,"preco":0,"w":2,"d":4,"h":2.4,"acoes":[]},
   "vitrine":{"nome":"Carro em exposição","publico":true,"preco":0,"w":2,"d":4,"h":1.6,"acoes":[]},
   "lago":{"nome":"Açude","publico":true,"preco":0,"w":8,"d":6,"h":0.3,"acoes":["pescar","contemplar"]},
+  "escada":{"nome":"Escada","cat":"estrutura","preco":280,"w":1,"d":4,"h":2.8,"escada":true,"acaba":["madeira"],"acoes":[]},
   "alarme":{"nome":"Alarme","cat":"decoracao","preco":160,"w":1,"d":1,"h":1.3,"acaba":["cor","metal"],"acoes":[]},
   "sujeira":{"nome":"Sujeira","publico":true,"solto":true,"preco":0,"w":1,"d":1,"h":0.12,"passa":true,"acoes":["limpar"]},
   "fogo":{"nome":"Fogo","publico":true,"solto":true,"preco":0,"w":1,"d":1,"h":1.1,"luz":[0.7,6],"passa":true,"acoes":["apagar"]}

@@ -55,7 +55,7 @@ function fotografar() {
 }
 
 // ---------- lotes ----------
-function montarLote(d) {
+function montarLote(d) { d.paredes = d.paredes.filter(p => p[2] >= 0 && p[2] < 1000); d.pisos = d.pisos.filter(p => p[1] >= 0 && p[1] < 1000);
   const v = j.lotes.get(d.id); if (v) for (const k of ['gPiso', 'gAlta', 'gBaixa', 'gTeto']) tela.apagar(v[k]);
   d.cob = cobertos(d); d.gPiso = tela.malha(malhaPisos(d, cat)); d.gAlta = tela.malha(malhaParedes(d, cat, true));
   d.gBaixa = tela.malha(malhaParedes(d, cat, false)); d.gTeto = tela.malha(malhaTelhado(d, d.cob, cat)); j.lotes.set(d.id, d);
@@ -100,7 +100,7 @@ function posCarro([id, x, z, rot, vel]) {
   const c = j.carros.get(id); if (!c || (c === meuCarro() && dirigindo() && direcao.ativo)) return;
   if (Math.hypot(c.x - x, c.z - z) > 9) Object.assign(c, { x, z, rot }); rumo(c, { x, z, rot }); c.vel = vel; c.arot = rot;
 }
-const objeto = ([id, tipo, x, z, rot, lote, cor, est]) => { j.objetos.set(id, { id, tipo, x, z, rot, lote, cor, est }); gruposSujos = true; };
+const objeto = ([id, tipo, x, z, rot, lote, cor, est, andar]) => { if (andar) return; /* este cliente só mostra o térreo */ j.objetos.set(id, { id, tipo, x, z, rot, lote, cor, est }); gruposSujos = true; };
 const receber = {
   mundo(d) {
     tentar = 1; $('#caiu').hidden = true;

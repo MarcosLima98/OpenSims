@@ -130,6 +130,7 @@ static func _novo(tipo: String, ic: int, est: String) -> Node3D:
 		"sujeira": return Perigo.sujeira(ic)
 		"fogo": return Perigo.fogo()
 		"alarme": return Perigo.alarme(h)
+		"escada": return Moveis.escada()
 		"vitrine": return _junta([[_desenhar(pecas[tipo], k), 0, 0, 0], [Carro.new().do_catalogo(cat.carros.andorinha, Color(cat.pinturas[maxi(ic, 0)])), 0, 0.08, 0]])
 	var ch = tipo + ("|" + est if est and pecas.has(tipo + "|" + est) else "|vazio" if tipo == "canteiro" else "")
 	if pecas.has(ch): return _desenhar(pecas[ch], k, tipo in ["rede", "saco"])

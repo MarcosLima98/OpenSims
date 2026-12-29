@@ -37,8 +37,9 @@ class Reforma(Sistema):
         for parte in ("paredes", "pisos", "objetos"):
             a, d = antes[parte], depois[parte]
             p[parte] = {k: (a.get(k), d.get(k)) for k in {**a, **d} if a.get(k) != d.get(k)}
+        p["telhado"] = (antes["telhado"], depois["telhado"])
         self.comprados |= {i for i, (a, _) in p["objetos"].items() if a is None}
-        if p["paredes"] or p["pisos"] or p["objetos"]:
+        if p["paredes"] or p["pisos"] or p["objetos"] or antes["telhado"] != depois["telhado"]:
             self.feitos[m.id] = [*self.feitos.get(m.id, []), p][-MAXIMO:]
             self.desfeitos.pop(m.id, None)
 
@@ -73,6 +74,8 @@ class Reforma(Sistema):
                     tem, tinha = tem and tem[:-1], tinha and tinha[:-1]
                 if tem != tinha:
                     raise Mudou("Isso já foi mudado de novo. Passei para o passo anterior.")
+        if lote.telhado != p["telhado"][1 - lado]:
+            raise Mudou("Isso já foi mudado de novo. Passei para o passo anterior.")
         for i, v in p["objetos"].items():
             if i in w.objetos and w.objetos[i].uso:
                 raise Erro("Alguém está usando isso agora.")
@@ -85,6 +88,7 @@ class Reforma(Sistema):
     def _por(self, lote, p, lado):
         w = self.w
         w.conferir_agua(lote, {q: v[lado] for q, v in p["pisos"].items()})
+        lote.telhado = p["telhado"][lado]
         vivos = {i: w.objetos.pop(i, None) for i in p["objetos"]}
         for guarda, parte in ((lote.paredes, "paredes"), (lote.pisos, "pisos")):
             for k, v in p[parte].items():

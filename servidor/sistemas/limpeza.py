@@ -31,11 +31,11 @@ class Limpeza(Sistema):
     def sujar(self, lote, x, z, cor=POEIRA):
         """Suja o quadrado ou um vizinho livre, sem atravessar paredes."""
         w = self.w
-        tem = {(o.x, o.z) for o in self.sujeiras(lote.id)}
+        tem = {o.canto for o in self.sujeiras(lote.id)}
         if len(tem) >= MAXIMO:
             return
         perto = [(x, z)] + [(x + dx, z + dz) for dx, dz in ORTO if w.passa(x, z, dx, dz)]
-        livres = [q for q in perto if q not in tem and lote.contem(*q) and q not in w.bloq]
+        livres = [q for q in perto if q not in tem and lote.contem(*q) and w.existe(q) and q not in w.bloq]
         if livres:
             w.deixar(lote, "sujeira", *self.v.sorte.choice(livres), cor)
 

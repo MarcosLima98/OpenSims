@@ -13,12 +13,31 @@ static func copiar(d: Dictionary, objetos: Array, x0: int, z0: int, x1: int, z1:
 
 static func vazia(p: Dictionary) -> bool: return not (p.paredes or p.pisos or p.objetos)
 
+## O z de cada item traz o andar: _f é a parte do andar, _z a posição no chão.
+static func _f(z: int) -> int: return Lote.andar_de(z) * Lote.FAIXA
+static func _z(z: int) -> int: return z - _f(z)
+static func subir(p: Dictionary, a: int) -> Dictionary:
+	var r := p.duplicate(true); var d := a * Lote.FAIXA
+	for w in r.paredes: w[2] += d
+	for q in r.pisos: q[1] += d
+	for o in r.objetos: o[2] += d
+	return r
+
+## A casa inteira, com todos os andares.
+static func casa(l: Lote) -> Dictionary:
+	var r := {}
+	for n: Lote in l.niveis():
+		var p := subir(copiar(n.dados, n.objetos.values(), l.dados.x, l.dados.z, l.dados.x + 14, l.dados.z + 16), n.andar)
+		if not r: r = p
+		else: for k in ["paredes", "pisos", "objetos"]: r[k].append_array(p[k])
+	r["casa"] = true; r["telhado"] = l.dados.telhado; return para_lote(r, l.dados.norte)
+
 ## Gira um quarto de volta, no mesmo sentido em que os móveis giram.
 static func girar(p: Dictionary) -> Dictionary:
 	var r := p.duplicate(true); var w: int = p.l; r.l = p.p; r.p = p.l
-	r.paredes = p.paredes.map(func(a): return ["v", a[2], w - a[1] - 1, a[3], a[4]] if a[0] == "h" else ["h", a[2], w - a[1], a[3], a[4]])
-	r.pisos = p.pisos.map(func(q): return [q[1], w - q[0] - 1, q[2]])
-	r.objetos = p.objetos.filter(func(o): return Objetos.cat.objetos.has(o[0])).map(func(o): var t := Objetos.tamanho(o[0], int(o[3])); return [o[0], o[2], w - o[1] - int(t.x), (int(o[3]) + 1) % 4, o[4]])
+	r.paredes = p.paredes.map(func(a): return ["v", _z(a[2]), w - a[1] - 1 + _f(a[2]), a[3], a[4]] if a[0] == "h" else ["h", _z(a[2]), w - a[1] + _f(a[2]), a[3], a[4]])
+	r.pisos = p.pisos.map(func(q): return [_z(q[1]), w - q[0] - 1 + _f(q[1]), q[2]])
+	r.objetos = p.objetos.filter(func(o): return Objetos.cat.objetos.has(o[0])).map(func(o): var t := Objetos.tamanho(o[0], int(o[3])); return [o[0], _z(o[2]), w - o[1] - int(t.x) + _f(o[2]), (int(o[3]) + 1) % 4, o[4]])
 	return r
 
 static func para_lote(p: Dictionary, norte: bool) -> Dictionary: return p if norte else girar(girar(p))
@@ -40,6 +59,7 @@ static func ler(arq: String) -> Dictionary:
 	if not d.paredes.all(func(a): return a is Array and a.size() == 5 and a[0] in ["h", "v"] and a.slice(1).all(inteiro) and a[3] in [1, 2, 3, 5, 6, 7]): return {}
 	if not d.pisos.all(func(a): return a is Array and a.size() == 3 and a[2] is String and a.slice(0, 2).all(inteiro)): return {}
 	if not d.objetos.all(func(a): return a is Array and a.size() == 5 and a[0] is String and a.slice(1).all(inteiro)): return {}
+	var t: Variant = d.get("telhado"); if not (t is Array and t.size() == 3 and t[0] is String and Objetos.cat.telhados.tipos.has(t[0]) and t[1] is int and t[2] is int): d.erase("telhado")
 	d["arq"] = arq; return d
 
 static func todas() -> Array:
@@ -59,6 +79,6 @@ class Desenho extends Control:
 	var p := {}
 	func _draw() -> void:
 		var k := minf(size.x / p.l, size.y / p.p); draw_set_transform((size - Vector2(p.l, p.p) * k) / 2, 0, Vector2(k, k)); draw_rect(Rect2(0, 0, p.l, p.p), Color("a9bd8a"))
-		for q in p.pisos: draw_rect(Rect2(q[0], q[1], 1.02, 1.02), Color(Objetos.cat.pisos.get(q[2], {"cor": "#a7a49b"}).cor).lightened(0.25))
-		for o in p.objetos: if Objetos.cat.objetos.has(o[0]): var t := Objetos.tamanho(o[0], int(o[3])); draw_rect(Rect2(o[1] + 0.12, o[2] + 0.12, t.x - 0.24, t.y - 0.24), Objetos.cor(int(o[4])) if Objetos.cat.objetos[o[0]].get("cat", "") != "jardim" else Color("5d8a4c"))
-		for a in p.paredes: var i := Vector2(a[1], a[2]); draw_line(i, i + (Vector2(1, 0) if a[0] == "h" else Vector2(0, 1)), [Color("22443c"), Color("22443c"), Color("d8a23f"), Color("7fb4c4"), Color("22443c"), Color("8a6a48"), Color("d8a23f"), Color("8d8a80")][int(a[3])], 0.26 if a[3] < 5 else 0.14)
+		for q in p.pisos: if Planta._f(q[1]) == 0: draw_rect(Rect2(q[0], q[1], 1.02, 1.02), Color(Objetos.cat.pisos.get(q[2], {"cor": "#a7a49b"}).cor).lightened(0.25))
+		for o in p.objetos: if Objetos.cat.objetos.has(o[0]) and Planta._f(o[2]) == 0: var t := Objetos.tamanho(o[0], int(o[3])); draw_rect(Rect2(o[1] + 0.12, o[2] + 0.12, t.x - 0.24, t.y - 0.24), Objetos.cor(int(o[4])) if Objetos.cat.objetos[o[0]].get("cat", "") != "jardim" else Color("5d8a4c"))
+		for a in p.paredes: if Planta._f(a[2]) == 0: var i := Vector2(a[1], a[2]); draw_line(i, i + (Vector2(1, 0) if a[0] == "h" else Vector2(0, 1)), [Color("22443c"), Color("22443c"), Color("d8a23f"), Color("7fb4c4"), Color("22443c"), Color("8a6a48"), Color("d8a23f"), Color("8d8a80")][int(a[3])], 0.26 if a[3] < 5 else 0.14)
