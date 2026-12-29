@@ -112,8 +112,8 @@ func _festa() -> void:
 	for x in [-8.0, -4.6, -1.2, 1.8]: var l := OmniLight3D.new(); l.light_color = Color("ffb765"); l.light_energy = 0.35; l.omni_range = 7.5; por(l, Vector3(x, 2.45, -2.6 if x < 1 else -0.9))
 
 func _miudezas() -> void:
-	por(Objetos._desenhar(Objetos.pecas.rede, Objetos.cor(1), true), Vector3(1.6, 0.215, -4.7), 0.0, 1.0)
-	por(Objetos._desenhar(Objetos.pecas.vitrola, Objetos.cor(2)), Vector3(-2.2, 0.215, -5.3))
+	por(Objetos._desenhar(Objetos.pecas.rede, Color("3f7467"), true), Vector3(1.6, 0.215, -4.7), 0.0, 1.0)
+	por(Objetos._desenhar(Objetos.pecas.vitrola, Color("d8a23f")), Vector3(-2.2, 0.215, -5.3))
 	for q in [[0, -1.0, 0.7], [1, -0.2, 0.5]]: por(Moveis.quadro(q[0], q[2], q[2] * 1.25), Vector3(q[1] - 0.2, 1.75, -5.9))
 	var m := Malha.new()
 	var P := func(x: float, y: float) -> Vector3: return Vector3(-4.15 + x * 0.96, y, -2.55 + x * 0.12)   # bicicleta
