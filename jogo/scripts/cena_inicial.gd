@@ -131,7 +131,7 @@ func _miudezas() -> void:
 	add_child(m.no("miudezas"))
 
 func _pessoa(a: Dictionary, p: Vector3, g: float, an: String, t := 0.0, mao := "") -> Morador:
-	var m := Morador.new(); add_child(m); m.vestir(a); m.position = p; m.rotation.y = g; m.tocar(an, 0); m.anim.seek(t, true); m._na_mao(mao); _feicao(m, "sorrir", 1.7); turma.append(m); return m
+	var m := Morador.new(); add_child(m); m.vestir(a); m.position = p; m.rotation.y = g; m.tocar(an, 0); m.anim.seek(t, true); m._na_mao(mao); _feicao(m, "sorrir", 0.9); turma.append(m); return m
 
 func _ap(b: int, c: int, cab: int, ro: int, ac: int, pele: String, fio: String, cima: String, baixo: String, f := "jovem") -> Dictionary: return {"base": b, "corpo": c, "cabelo": cab, "roupa": ro, "acess": ac, "pele": pele, "corcabelo": fio, "corroupa": cima, "corbaixo": baixo, "fase": f}
 

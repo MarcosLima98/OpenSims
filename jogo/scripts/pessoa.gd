@@ -24,11 +24,18 @@ static func material(qual: String, d: Dictionary) -> Material:
 		match qual:
 			"pele": s.set_shader_parameter("pele_tex", tx); s.set_shader_parameter("tem_tex", tx != null); s.set_shader_parameter("tom", Color(d.cor)); s.set_shader_parameter("mistura", d.get("mistura", 0.7))
 			"olhos": s.set_shader_parameter("olho_tex", tx)
-			_: s.set_shader_parameter("fio", tx); s.set_shader_parameter("cor", Color(d.cor))
+			_: s.set_shader_parameter("fio", tx); s.set_shader_parameter("cor", Color(d.cor)); _solto(s, tx, Color(d.cor), "afro" in d.tex)
 		return s
 	var k := ShaderMaterial.new(); k.shader = load("res://sombras/roupa.gdshader"); k.set_shader_parameter("pano", _tex(d.get("tex", ""))); k.set_shader_parameter("cor", Color(d.get("cor", "ffffff"))); k.set_shader_parameter("pinta", 1.0 if d.get("pinta", false) else 0.0); k.set_shader_parameter("rug", d.get("rug", 0.88)); k.set_shader_parameter("ref", d.get("ref", 0.0))
 	if d.has("normal"): k.set_shader_parameter("relevo_tex", _tex(d.normal)); k.set_shader_parameter("relevo", d.get("relevo", 1.0))
 	return k
+
+## Camadas de fios soltos por cima do cabelo: poucas nos lisos, mais altas no black power.
+static func _solto(base: ShaderMaterial, tx: Texture2D, cor: Color, cacho: bool) -> void:
+	var de := base; var n := 5 if cacho else 1
+	for i in n:
+		var s := ShaderMaterial.new(); s.shader = load("res://sombras/cabelo_solto.gdshader"); s.set_shader_parameter("fio", tx); s.set_shader_parameter("cor", cor); s.set_shader_parameter("cacho", 1.0 if cacho else 0.0)
+		s.set_shader_parameter("altura", (i + 1) * (0.0065 if cacho else 0.0018)); s.set_shader_parameter("camada", (i + 1.0) / n); de.next_pass = s; de = s
 
 func fazer(n: String, mistura := 0.3, veloc := 1.0) -> void:
 	if n == atual: return

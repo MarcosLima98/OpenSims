@@ -51,7 +51,7 @@ func erro_criacao(t: String) -> bool:
 	if tela_cria: (tela_cria.find_child("erro", true, false) as Label).text = t; return true
 	return false
 
-static func sortear(base := -1) -> Dictionary: return {"base": base if base >= 0 else randi() % 2, "corpo": randi() % 3, "cabelo": randi() % 8, "roupa": randi() % 6, "acess": [0, 0, 1, 2, 3].pick_random(), "pele": "#" + PELES.pick_random(), "corcabelo": "#" + CABS.pick_random(), "corroupa": "#" + PANOS.pick_random(), "corbaixo": "#" + PANOS.pick_random()}
+static func sortear(base := -1) -> Dictionary: return {"base": base if base >= 0 else randi() % 2, "rosto": randi() % 10000, "corpo": randi() % 3, "cabelo": randi() % 8, "roupa": randi() % 6, "acess": [0, 0, 1, 2, 3].pick_random(), "pele": "#" + PELES.pick_random(), "corcabelo": "#" + CABS.pick_random(), "corroupa": "#" + PANOS.pick_random(), "corbaixo": "#" + PANOS.pick_random()}
 
 func entrar() -> void:
 	for t in [tela_ini, tela_cria]: if t: t.queue_free()
