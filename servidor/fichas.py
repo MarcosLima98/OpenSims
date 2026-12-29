@@ -8,6 +8,7 @@ import json
 import os
 import sqlite3
 import sys
+from contextlib import closing
 
 from .mods import CASA
 
@@ -38,7 +39,7 @@ def antiga(lugar):
     if not arq.exists():
         return ""
     try:
-        with sqlite3.connect(f"file:{arq}?mode=ro", uri=True) as c:
+        with closing(sqlite3.connect(f"file:{arq}?mode=ro", uri=True)) as c:
             r = c.execute("select value from ItemTable where key = ?", (chave,)).fetchone()
         return (r[0].decode("utf-16-le") if isinstance(r[0], bytes) else str(r[0])) if r else ""
     except (sqlite3.Error, UnicodeDecodeError):

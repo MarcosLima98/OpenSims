@@ -12,7 +12,7 @@ O projeto está no começo e precisa de gente: programação, arte 3D, animaçã
 
 ## Jogar
 
-Hoje o jogo roda no **Linux** e foi testado no Ubuntu. Precisa de Python 3.11 ou mais novo, sem pacotes extras, de uma placa de vídeo com Vulkan e do [Godot 4.8](https://github.com/godotengine/godot/releases/tag/4.8-stable), que fica dentro da pasta do projeto:
+O jogo roda no **Linux**, testado no Ubuntu, e no **Windows** ([veja abaixo](#no-windows)). No Linux, precisa de Python 3.11 ou mais novo, sem pacotes extras, de uma placa de vídeo com Vulkan e do [Godot 4.8](https://github.com/godotengine/godot/releases/tag/4.8-stable), que fica dentro da pasta do projeto:
 
 ```bash
 mkdir -p ferramentas/godot && cd ferramentas/godot
@@ -32,6 +32,16 @@ python3 opensim.py --instalar
 ```
 
 Em **Menu**, dentro do jogo, estão os comandos e a qualidade gráfica (leve, média ou alta). A cidade é gravada em `dados/mundo.json` a cada 30 segundos e ao fechar. A ficha que liga você ao seu personagem e os seus mods ficam em `~/.local/share/opensim`.
+
+### No Windows
+
+Testado no Windows 11. Precisa do [Python 3.11 ou mais novo](https://www.python.org/downloads/windows/) e do [Godot 4.8 para Windows](https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip).
+
+1. Crie a pasta `ferramentas\godot` dentro do projeto e extraia o zip do Godot nela.
+2. Renomeie `Godot_v4.8-stable_win64.exe` para `godot.exe` e `Godot_v4.8-stable_win64_console.exe` para `godot_console.exe`.
+3. Dê dois cliques em `jogar.bat`. Para mexer no jogo, use `editar.bat`, que abre o projeto no editor do Godot.
+
+O Python é procurado nas pastas de instalação comuns. Se o seu estiver em outro lugar, ponha o caminho do `python.exe` na variável `OPENSIM_PYTHON`. Os mods ficam em `.local\share\opensim\mods`, na sua pasta de usuário.
 
 ## Jogar com amigos
 
