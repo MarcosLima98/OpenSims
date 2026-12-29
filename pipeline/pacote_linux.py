@@ -226,7 +226,7 @@ def montar(godot, saida):
             return i
         arq, tmp = saida / f"{NOME}.tar.xz", Path(d) / "pacote"
         if shutil.which("xz"):                           # usa vários núcleos, com limite de memória
-            xz = ["xz", "-6", "-T0", "--memlimit-compress=1GiB", "-c"]
+            xz = ["xz", "-6", "-T0", "--memlimit-compress=512MiB", "-c"]
             with open(tmp, "wb") as f, subprocess.Popen(xz, stdin=subprocess.PIPE, stdout=f) as x:
                 with tarfile.open(fileobj=x.stdin, mode="w|") as t:
                     t.add(pasta, "OpenSim", filter=sem_dono)
