@@ -226,3 +226,14 @@ func rostos() -> void:
 			var m: Morador = fila[k]; m.position.z = 2.3 if k < 8 else 40.0
 			if k < 8: m.vestir({"base": g, "corpo": 1, "cabelo": [4, 0][g], "roupa": 0, "acess": 0, "pele": "#b98058", "corcabelo": "#2e1a12", "corroupa": "#3f7467", "corbaixo": "#39424f", "fase": "jovem", "rosto": 100 + k * 77}); m.position.y = 1.62 - m.esq.get_bone_global_rest(m.esq.find_bone("Head")).origin.y; m.tocar("Idle", 0); m.anim.seek(0.1, true); m.anim.pause()
 		await get_tree().create_timer(0.4).timeout; await foto("ro_feicoes%d" % g, 4)
+
+## O dia a dia dos vizinhos: de manhã, cuidam da frente de casa; no começo da noite, fazem uma roda.
+func vizinhos() -> void:
+	await entrar(); j.ui.visible = false; var manha: bool = j.minuto / 60 < 12; var vivos := func() -> Array: return j.gente.values().filter(func(g): return g.npc and g.no.icone in (["🧹", "💧", "☕"] if manha else ["💬", "🎵"]) and g.no.pose != "andar")
+	var grupo := func() -> Array:
+		var r := []; for a in vivos.call(): var p: Array = j.gente.values().filter(func(g): return g.npc and g.no.pose != "andar" and g.no.position.distance_to(a.no.position) < 3.2); if p.size() > r.size(): r = p
+		return r
+	ok("vizinhos na rotina", await ate(func(): return vivos.call().size() >= 2 if manha else grupo.call().size() >= 3, 80)); var n := 0
+	for g in (vivos.call() if manha else [grupo.call()[0]] if grupo.call() else []):
+		var c: Vector3 = g.no.position; if not manha: c = grupo.call().reduce(func(s, x): return s + x.no.position, Vector3.ZERO) / grupo.call().size()
+		print("VIZINHO ", g.nome, " ", g.no.pose, " ", g.no.icone, " ", c); ver(c.x, c.z, 6.0, 0.3, 0.5, 1.0); await get_tree().create_timer(1.5).timeout; await foto("viz_%s%d" % ["m" if manha else "n", n], 4); n += 1; if n == 3: break
