@@ -316,7 +316,7 @@ func _mover(dt: float) -> void:
 		if c: var a: Vector3 = c.no.assentos[mini(n.assento, c.no.assentos.size() - 1)]; n.position = c.no.position + Basis(Vector3.UP, c.rot) * Vector3(a.x, 0.09 if n.assento == 0 else 0.1, a.z + 0.42); n.rotation.y = c.rot
 		var longe = Vector2(n.position.x - foco.x, n.position.z - foco.z).length(); n.visible = longe < 90 and not _escondido(n); n.passo(dt, cidade.altura.bind(n.andar), g.id == voce); g.rotulo.visible = longe < 26 and dist < 34; g.fala_t -= dt; g.fala.visible = g.fala_t > 0
 	if gente.has(voce):
-		var n: Morador = gente[voce].no; aro.position = Vector3(n.position.x, cidade.altura(n.position.x, n.position.z, n.andar) + 0.012, n.position.z); aro.rotation.y += dt * 0.4
+		var n: Morador = gente[voce].no; aro.position = Vector3(n.position.x, cidade.altura(n.position.x, n.position.z, n.andar) + 0.012, n.position.z); aro_giro += dt * 0.4; var l_aro: Lote = cidade.lote_em(n.position.x, n.position.z); aro.basis = Basis(Quaternion(Vector3.UP, l_aro.inclinacao(n.position.x, n.position.z) if l_aro and l_aro.relevo and n.andar == 0 else Vector3.UP)) * Basis(Vector3.UP, aro_giro)
 		if n.pose == "andar": pisada -= dt; if pisada <= 0: pisada = 0.36; if dist < 24: som("passo%d" % (randi() % 3))
 func _escondido(n: Morador) -> bool:
 	var l = cidade.lote_em(n.position.x, n.position.z); if l == null: return false
@@ -353,15 +353,17 @@ func _aro() -> void:
 	aro.mesh = m.pronta(); aro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; aro.visible = false; add_child(aro)
 
 # ---------- mouse e teclado ----------
-var andar_visto := 0
-func _chao(px: Vector2, andar := andar_visto) -> Vector2: var h: Variant = Plane(Vector3.UP, 0.05 + andar * Lote.PE).intersects_ray(cam.project_ray_origin(px), cam.project_ray_normal(px)); return Vector2(h.x, h.z) if h != null else Vector2.INF
+var andar_visto := 0; var aro_giro := 0.0
+func _chao(px: Vector2, andar := andar_visto) -> Vector2:
+	if andar == 0 and cidade.tem_relevo: var t: Vector3 = cidade.no_terreno(cam.project_ray_origin(px), cam.project_ray_normal(px)); return Vector2(t.x, t.z) if t != Vector3.INF else Vector2.INF
+	var h: Variant = Plane(Vector3.UP, 0.05 + andar * Lote.PE).intersects_ray(cam.project_ray_origin(px), cam.project_ray_normal(px)); return Vector2(h.x, h.z) if h != null else Vector2.INF
 
 func objeto_em(px: Vector2, so_meu := false) -> Dictionary: var a = _raio_objetos(px, so_meu); return a.get("obj", {})
 func _raio_objetos(px: Vector2, so_meu: bool) -> Dictionary:
 	var o = cam.project_ray_origin(px); var d = cam.project_ray_normal(px); var m = INF; var r = {}
 	for q in cidade.lotes[int(eu.casa)].nivel(andar_visto).objetos.values() if so_meu else cidade.todos():
 		var c: Dictionary = cat.objetos[q.tipo]; var a: int = q.get("andar", 0); if not q.no.is_visible_in_tree() or (not so_meu and (not c.acoes or a != andar_visto and cidade.lote_em(q.x, q.z) and cidade.lote_em(q.x, q.z).aberto)): continue
-		var t = Objetos.tamanho(q.tipo, q.rot); var h: Variant = AABB(Vector3(q.x + 0.04, a * Lote.PE, q.z + 0.04), Vector3(t.x - 0.08, c.h, t.y - 0.08)).intersects_ray(o, d); if h != null and o.distance_to(h) < m: m = o.distance_to(h); r = {"obj": q, "d": m}
+		var t = Objetos.tamanho(q.tipo, q.rot); var h: Variant = AABB(Vector3(q.x + 0.04, a * Lote.PE if a else q.no.position.y, q.z + 0.04), Vector3(t.x - 0.08, c.h, t.y - 0.08)).intersects_ray(o, d); if h != null and o.distance_to(h) < m: m = o.distance_to(h); r = {"obj": q, "d": m}
 	return r
 
 func _unhandled_input(ev: InputEvent) -> void:

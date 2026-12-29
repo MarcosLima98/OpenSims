@@ -107,7 +107,7 @@ A meta é ter a amplitude e a profundidade dos grandes simuladores de vida, como
 ### 3. Casa e criação
 
 - [x] Vários andares, escadas, porões e telhados livres
-- [ ] Terreno com relevo
+- [x] Terreno com relevo no quintal
 - [x] Paredes na diagonal e curvas, piscinas, cercas e portões
 - [ ] Centenas de móveis, com variações de estilo, cor e material
 - [x] Desfazer e refazer, copiar cômodos e guardar casas prontas para trocar

@@ -2,6 +2,7 @@
 from ..caminho import FAIXA
 from ..formas import FORMAS, metros, torta
 from ..mundo import CAT, LOTE_L, LOTE_P, MUROS, PORTA, PORTAO, Erro, Objeto, acabamento, grade_z, inteiro, preco_piso, telhado
+from ..relevo import ALTO, BAIXO
 from . import Sistema
 
 MAX_OBJ = 120
@@ -37,7 +38,10 @@ class Plantas(Sistema):
                     self._limpar(m, lote, lugares)
                     if "telhado" in pl:
                         lote.telhado = telhado(pl["telhado"])
-                custo = 0
+                    for x, z, a in lista(pl, "relevo", (LOTE_L + 1) * (LOTE_P + 1), 3):
+                        if inteiro(a, BAIXO, ALTO):
+                            lote.relevo[x0 + inteiro(x, 0, LOTE_L), z0 + inteiro(z, 0, LOTE_P)] = a
+                custo = sum(map(abs, lote.relevo.values())) * pr["terreno"] if p.get("limpar") is True else 0
                 for o, x, z, tipo, cor in paredes:
                     if not isinstance(o, str) or o not in FORMAS:
                         raise Erro("Essa planta não vale.")
@@ -110,4 +114,4 @@ class Plantas(Sistema):
         for o in meus:
             del w.objetos[o.id]
             w.mexer(m, round(o.cat["preco"] * 0.7))
-        lote.paredes, lote.pisos = {}, {}
+        lote.paredes, lote.pisos, lote.relevo = {}, {}, {}

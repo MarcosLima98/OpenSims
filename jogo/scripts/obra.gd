@@ -124,10 +124,12 @@ func _quadrados() -> Array:
 	var l = lote(); var a = (ini if ini != Vector2.INF else g).floor(); var b = g.floor(); var r = []
 	for x in range(maxi(l.x, int(minf(a.x, b.x))), mini(l.x + 13, int(maxf(a.x, b.x))) + 1): for z in range(maxi(l.z, int(minf(a.y, b.y))), mini(l.z + 15, int(maxf(a.y, b.y))) + 1): r.append([x, z])
 	return r
+func _morro(x: float, z: float) -> float: return jogo.cidade.lotes[int(lote().id)].morro(x, z) if jogo.andar_visto == 0 else 0.0
 func _canto() -> Vector2i: var t = Objetos.tamanho(f.tipo, rot); return Vector2i(roundi(g.x - t.x / 2), roundi(g.y - t.y / 2))
 func _cabe(c: Vector2i) -> bool:
 	var l = lote(); var t = Objetos.tamanho(f.tipo, rot); var passa: bool = jogo.cat.objetos[f.tipo].get("passa", false); if c.x < l.x or c.y < l.z or c.x + t.x > l.x + 14 or c.y + t.y > l.z + 16: return false
 	var n: Lote = jogo.cidade.lotes[int(l.id)].nivel(jogo.andar_visto); for x in int(t.x): for y in int(t.y): if n.furos.has(c + Vector2i(x, y)): return false
+	if n.relevo and not jogo.cat.objetos[f.tipo].get("ladeira", false): for x in int(t.x) + 1: for y in int(t.y) + 1: if n.canto(c.x + x, c.y + y) != n.canto(c.x, c.y): return false
 	for o in n.objetos.values(): if o.id != f.get("mover", 0) and jogo.cat.objetos[o.tipo].get("passa", false) == passa: var q = Objetos.tamanho(o.tipo, o.rot); if c.x < o.x + q.x and c.x + t.x > o.x and c.y < o.z + q.y and c.y + t.y > o.z: return false
 	return not l.paredes.any(func(p): return Lote.celulas(p[0], p[1], p[2]).any(func(q): return q.x >= c.x and q.y >= c.y and q.x < c.x + t.x and q.y < c.y + t.y) if Lote.torta(p[0]) else (p[1] > c.x and p[1] < c.x + t.x and p[2] >= c.y and p[2] < c.y + t.y) if p[0] == "v" else (p[2] > c.y and p[2] < c.y + t.y and p[1] >= c.x and p[1] < c.x + t.x))
 
@@ -143,8 +145,8 @@ func _process(_dt: float) -> void:
 	if f and g != Vector2.INF:
 		if f.has("dono"): _fantasma(""); ts = f.dono.obra_marcas(m)
 		elif f.f == "por":
-			_fantasma("%s|%d|%s" % [f.tipo, cor, f.get("mover", 0)]); var c = _canto(); var t = Objetos.tamanho(f.tipo, rot); fantasma.transform = Objetos.lugar(f.tipo, c.x, c.y, rot); fantasma.position.y = 0.06; var ok = _cabe(c); if not ok: m.albedo_color = Color(0.85, 0.25, 0.18, 0.5)
-			ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(t.x, 0.02, t.y)), Vector3(c.x + t.x / 2, 0.075, c.y + t.y / 2)))
+			_fantasma("%s|%d|%s" % [f.tipo, cor, f.get("mover", 0)]); var c = _canto(); var t = Objetos.tamanho(f.tipo, rot); fantasma.transform = Objetos.lugar(f.tipo, c.x, c.y, rot); var sobe := _morro(c.x + t.x / 2, c.y + t.y / 2); fantasma.position.y = 0.06 + sobe; var ok = _cabe(c); if not ok: m.albedo_color = Color(0.85, 0.25, 0.18, 0.5)
+			ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(t.x, 0.02, t.y)), Vector3(c.x + t.x / 2, 0.075 + sobe, c.y + t.y / 2)))
 		else:
 			_fantasma("")
 			if f.f == "piso": for q in _quadrados(): ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.96, 0.03, 0.96)), Vector3(q[0] + 0.5, 0.08, q[1] + 0.5)))

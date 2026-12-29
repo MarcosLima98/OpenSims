@@ -8,7 +8,7 @@ const FAIXA := 1000; const PE := 2.8
 var andar := 0; var andares := {}; var escadas := {}; var terreo: Lote; var furos := {}; var aberto := false; var visto := 99; var bruto := {}
 static func andar_de(z: int) -> int: return floori(z / float(FAIXA))
 static func do_andar(d: Dictionary, a: int) -> Dictionary:
-	var r := d.duplicate(); r.paredes = []; r.pisos = []
+	var r := d.duplicate(); r.paredes = []; r.pisos = []; if a: r.relevo = []
 	for p in d.paredes: if andar_de(int(p[2])) == a: r.paredes.append([p[0], p[1], int(p[2]) - a * FAIXA, p[3], p[4]])
 	for p in d.pisos: if andar_de(int(p[1])) == a: r.pisos.append([p[0], int(p[1]) - a * FAIXA, p[2]])
 	return r
@@ -52,8 +52,9 @@ func atualizar(d: Dictionary) -> void:
 	dados = d; piso_y = 0.05; chao_y = andar * PE; vidro = "vidro" if d.vago else "vidro_aceso"
 	for p in paredes: p.no.queue_free(); for e in p.extras: if is_instance_valid(e) and not e.has_meta("obj"): e.queue_free()
 	paredes.clear(); _limpar(malha_piso); _limpar(cercas); _limpar(telhado); telhado = Node3D.new(); add_child(telhado); _limpar(grama); grama = null; regrama = true
-	_cobrir(); _pisos(); _paredes(); _cercas(); _telhado()
-	for o in objetos.values(): o.dentro = cobertos.has(Vector2i(o.x, o.z))
+	relevo.clear(); for r in d.get("relevo", []): relevo[Vector2i(r[0], r[1])] = int(r[2])
+	_cobrir(); _pisos(); _paredes(); _cercas(); _telhado(); _terreno()
+	for o in objetos.values(): o.dentro = cobertos.has(Vector2i(o.x, o.z)); _assentar(o)
 	dentro_vis = not dentro_vis; mostrar_dentro(not dentro_vis)
 
 ## Paredes tortas, com as mesmas contas de servidor/formas.py: "d" e "e" são as diagonais do quadrado, "cRQ" é um quarto de
@@ -139,7 +140,35 @@ func _recorte(q: Vector2i, qual: bool) -> Array:
 func _leque(m: Malha, mat: String, q: Vector2i, y: float, n := Vector3.UP) -> void:
 	var l := _recorte(q, meia[q]); for i in range(1, l.size() - 1): var t := [l[0], l[i], l[i + 1]]; m.tri(mat, t.map(func(p): return Vector3(p.x, y, p.y)), [n, n, n], t)
 
-func altura(x: float, z: float) -> float: var q = Vector2i(floori(x), floori(z)); return 0.05 if cobertos.has(q) or forro_de.has(q) else 0.0
+func altura(x: float, z: float) -> float: var q = Vector2i(floori(x), floori(z)); return 0.05 if cobertos.has(q) or forro_de.has(q) else morro(x, z)
+
+## Relevo: cada canto de quadrado tem uma altura, em degraus de 25 cm. Cada quadrado são dois triângulos, divididos de
+## (0, 0) a (1, 1); morro() e a malha usam a mesma divisão, para ninguém flutuar nem afundar.
+const DEGRAU := 0.25
+var relevo := {}; var malha_relevo: MeshInstance3D; static var mat_relevo: ShaderMaterial
+func canto(x: int, z: int) -> float: return relevo.get(Vector2i(x, z), 0) * DEGRAU
+func morro(x: float, z: float) -> float:
+	if relevo.is_empty(): return 0.0
+	var i := floori(x); var k := floori(z); var u := x - i; var v := z - k; var a := canto(i, k); var c := canto(i + 1, k + 1)
+	if u > v: var b := canto(i + 1, k); return a + (b - a) * u + (c - b) * v
+	var d := canto(i, k + 1); return a + (d - a) * v + (c - d) * u
+func inclinacao(x: float, z: float) -> Vector3: return Vector3(morro(x - 0.3, z) - morro(x + 0.3, z), 0.6, morro(x, z - 0.3) - morro(x, z + 0.3)).normalized()
+func inclinado(x: int, z: int) -> bool: return relevo.has(Vector2i(x, z)) or relevo.has(Vector2i(x + 1, z)) or relevo.has(Vector2i(x, z + 1)) or relevo.has(Vector2i(x + 1, z + 1))
+func quadrados_do_relevo() -> Array:
+	var r := {}
+	for c: Vector2i in relevo: for v in [Vector2i.ZERO, Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]: r[c + v] = true
+	return r.keys()
+func _terreno() -> void:
+	_limpar(malha_relevo); malha_relevo = null
+	if relevo.is_empty(): return
+	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q: Vector2i in quadrados_do_relevo():
+		for v in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+			var x: int = q.x + v[0]; var z: int = q.y + v[1]
+			s.set_normal(Vector3(canto(x - 1, z) - canto(x + 1, z), 2.0, canto(x, z - 1) - canto(x, z + 1)).normalized()); s.add_vertex(Vector3(x, canto(x, z) - 0.02, z))
+	malha_relevo = MeshInstance3D.new(); malha_relevo.name = "relevo"; malha_relevo.mesh = s.commit(); malha_relevo.material_override = mat_relevo; add_child(malha_relevo)
+func _assentar(o: Dictionary) -> void:
+	var t := Objetos.lugar(o.tipo, o.x, o.z, o.rot).origin; o.no.position.y = altura(t.x, t.z) + (_topo(o.x, o.z) if o.tipo == "fogo" else 0.0)
 
 func _pisos() -> void:
 	var m = Malha.new(); forro_de.clear(); var por = {}
@@ -390,7 +419,7 @@ func _aguas(x0: float, x1: float, z0: float, z1: float, cor: String, inc: float,
 func por_objeto(o: Array) -> void:
 	if int(o[8]) != andar: nivel(int(o[8])).por_objeto(o); return
 	tirar_objeto(int(o[0])); var n = Objetos.criar(o[1], int(o[6]), o[7]); var t = Objetos.lugar(o[1], o[2], o[3], int(o[4])); add_child(n); n.transform = t; var d = cobertos.has(Vector2i(int(o[2]), int(o[3])))
-	n.position.y = altura(t.origin.x, t.origin.z) + (_topo(int(o[2]), int(o[3])) if o[1] == "fogo" else 0.0); objetos[int(o[0])] = {"id": int(o[0]), "tipo": o[1], "x": int(o[2]), "z": int(o[3]), "rot": int(o[4]), "cor": int(o[6]), "est": o[7], "andar": int(o[8]), "no": n, "dentro": d}; n.visible = dentro_vis or not d
+	objetos[int(o[0])] = {"id": int(o[0]), "tipo": o[1], "x": int(o[2]), "z": int(o[3]), "rot": int(o[4]), "cor": int(o[6]), "est": o[7], "andar": int(o[8]), "no": n, "dentro": d}; _assentar(objetos[int(o[0])]); n.visible = dentro_vis or not d
 	if cat.objetos[o[1]].get("escada", false): escadas[int(o[0])] = objetos[int(o[0])]
 
 ## Altura do móvel que ocupa o quadrado, para o fogo aparecer por cima dele.
@@ -426,6 +455,7 @@ func ver(cam: Vector3, abre: bool, dt: float, qual: int, dentro: bool) -> void:
 		sumiu = porao
 		for p in paredes: p.no.visible = not porao
 		malha_piso.visible = not porao; cercas.visible = not porao
+		if malha_relevo: malha_relevo.visible = not porao
 		for o in objetos.values(): o.no.visible = not porao and (dentro_vis or not o.dentro)
 var sumiu := false; var cima: Node3D
 

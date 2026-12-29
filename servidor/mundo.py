@@ -11,6 +11,7 @@ from pathlib import Path
 from . import catalogo, sistemas
 from .caminho import FAIXA, ORTO, aresta, buscar
 from .formas import AMOSTRAS, FORMAS, celulas, lado, metros, torta
+from .relevo import ALTO, BAIXO, LADEIRA, cantos, mudar
 
 RAIZ = Path(__file__).resolve().parent.parent
 CAT = catalogo.ler(RAIZ / "cliente" / "catalogo")
@@ -33,9 +34,10 @@ CORES_APARENCIA = re.compile(r"^#[0-9a-f]{6}$")
 VERSAO = 3
 # Versão de cada parte da cidade salva. Para mudar uma, aumente o número e ponha em CONVERSORES[parte, versão antiga]
 # uma função que recebe o arquivo inteiro e o deixa no formato seguinte. As partes não dependem umas das outras.
-FORMATOS = {"lotes": 3, "objetos": 1, "moradores": 1, "carros": 1}
+FORMATOS = {"lotes": 4, "objetos": 1, "moradores": 1, "carros": 1}
 CONVERSORES = {("lotes", 1): lambda d: None,   # 2: cercas, portões, muretas e piscinas; os lotes antigos já servem
-               ("lotes", 2): lambda d: None}   # 3: andares, somados em z, e telhado; os antigos têm só o térreo
+               ("lotes", 2): lambda d: None,   # 3: andares, somados em z, e telhado; os antigos têm só o térreo
+               ("lotes", 3): lambda d: None}   # 4: relevo; os antigos são planos
 MAX_CARROS = 2                 # por casa
 
 
@@ -105,6 +107,7 @@ class Lote:
         self.paredes = {}                     # (o, x, z) -> [tipo, cor]
         self.pisos = {}                       # (x, z) -> piso
         self.telhado = TELHADO                # tipo, cor e altura
+        self.relevo = {}                      # canto (x, z) -> altura do terreno em degraus; só os que não são 0
 
     def contem(self, x, z):
         return self.x <= x < self.x + LOTE_L and self.z <= z % FAIXA < self.z + LOTE_P
@@ -558,7 +561,7 @@ class Mundo:
 
     def retrato(self, lote):
         """Como a casa está agora, em valores que podem ser comparados e guardados."""
-        return {"dinheiro": lote.dinheiro, "paredes": {k: tuple(v) for k, v in lote.paredes.items()}, "pisos": dict(lote.pisos), "telhado": lote.telhado,
+        return {"dinheiro": lote.dinheiro, "paredes": {k: tuple(v) for k, v in lote.paredes.items()}, "pisos": dict(lote.pisos), "telhado": lote.telhado, "relevo": dict(lote.relevo),
                 "objetos": {o.id: (o.tipo, o.x, o.z, o.rot, o.cor, o.andar, dict(o.est)) for o in self.objetos.values() if o.lote == lote.id}}
 
     def construir(self, m, p):
@@ -579,10 +582,11 @@ class Mundo:
             self.refazer()
             self.conferir_tortas(lote)
             self.conferir_andares(lote)
+            self.conferir_relevo(lote)
         except Erro:
             lote.dinheiro = antes["dinheiro"]
             lote.paredes = {k: list(v) for k, v in antes["paredes"].items()}
-            lote.pisos, lote.telhado = antes["pisos"], antes["telhado"]
+            lote.pisos, lote.telhado, lote.relevo = antes["pisos"], antes["telhado"], antes["relevo"]
             for i in [o.id for o in self.objetos.values() if o.lote == lote.id and o.id not in eram]:
                 del self.objetos[i]
             for i, o in eram.items():
@@ -591,7 +595,7 @@ class Mundo:
             self.refazer()
             raise
         depois = self.retrato(lote)
-        if any(antes[k] != depois[k] for k in ("dinheiro", "paredes", "pisos", "telhado")):
+        if any(antes[k] != depois[k] for k in ("dinheiro", "paredes", "pisos", "telhado", "relevo")):
             self.sujo_lotes.add(lote.id)
         for i in {**antes["objetos"], **depois["objetos"]}:
             if i not in depois["objetos"]:
@@ -709,6 +713,86 @@ class Mundo:
             if p.online and p.andar and lote.contem(*q) and not (q in self.degraus or q in self.altos and self.tem_escada(lote, p.andar)):
                 raise Erro("Tem alguém no outro andar.")
 
+    def _planos(self, lote):
+        """O que o terreno precisa respeitar: cantos no nível da calçada, quadrados que só precisam ser planos entre si,
+        cantos que não podem descer (há porão embaixo) e cantos que não podem subir (há um andar em cima)."""
+        zero = {(x, z) for x in (lote.x, lote.x + LOTE_L) for z in range(lote.z, lote.z + LOTE_P + 1)} \
+            | {(x, z) for x in range(lote.x, lote.x + LOTE_L + 1) for z in (lote.z, lote.z + LOTE_P)}
+        nivel, sem_descer, sem_subir = [], set(), set()
+        chao = set(self.fechados(lote, 0))
+        for x, z in lote.pisos:
+            if 0 <= z < FAIXA:
+                chao.add((x, z))
+            else:
+                (sem_descer if z < 0 else sem_subir).update(cantos(x, z % FAIXA))
+        for o, x, z in lote.paredes:
+            if 0 <= z < FAIXA:
+                if torta(o):
+                    chao.update(celulas(o, x, z))
+                else:
+                    zero.update(((x, z), (x + 1, z) if o == "h" else (x, z + 1)))
+        for o in self.objetos.values():
+            if o.lote != lote.id or o.cat.get("solto") or o.cat.get("ladeira"):
+                continue
+            if o.cat.get("escada"):
+                baixo, qs, cima = o.pontas()
+                chao.update((x, z % FAIXA) for x, z in (baixo, *qs, cima) if o.andar in (0, -1))
+            elif o.andar == 0:
+                nivel.append({c for q in o.quadrados() for c in cantos(*q)})
+        zero.update(c for q in chao for c in cantos(*q))
+        return zero, nivel, sem_descer, sem_subir
+
+    def conferir_relevo(self, lote):
+        """A casa fica em chão plano, e a borda do lote, no nível da calçada."""
+        r = lote.relevo
+        if not r:
+            return
+        for (x, z), a in r.items():
+            if not (lote.x <= x <= lote.x + LOTE_L and lote.z <= z <= lote.z + LOTE_P) or not BAIXO <= a <= ALTO:
+                raise Erro("Pedido inválido.")
+            if any(abs(a - r.get((x + dx, z + dz), 0)) > LADEIRA for dx, dz in ORTO):
+                raise Erro("O terreno ficaria íngreme demais.")
+        zero, nivel, sem_descer, sem_subir = self._planos(lote)
+        if any(c in r for c in zero):
+            raise Erro("Aqui o chão precisa ser plano. Use Aplainar, na aba Terreno.")
+        if any(len({r.get(c, 0) for c in cs}) > 1 for cs in nivel):
+            raise Erro("Esse móvel precisa de chão plano.")
+        if any(r.get(c, 0) < 0 for c in sem_descer):
+            raise Erro("O porão ficaria descoberto.")
+        if any(r.get(c, 0) > 0 for c in sem_subir):
+            raise Erro("O andar de cima precisa de espaço embaixo.")
+
+    def _relevo(self, m, lote, p):
+        """Sobe, desce ou aplaina os quadrados da lista. Em volta deles, a encosta se ajeita sozinha."""
+        modo, qs = p.get("modo"), p.get("lista")
+        if modo not in ("subir", "descer", "aplainar") or not isinstance(qs, list) or not 1 <= len(qs) <= LOTE_L * LOTE_P:
+            raise Erro("Pedido inválido.")
+        alvos, altura = set(), inteiro(p.get("altura", 0), BAIXO, ALTO)
+        for q in qs:
+            if not isinstance(q, list) or len(q) != 2:
+                raise Erro("Pedido inválido.")
+            q = (inteiro(q[0], 0, LARG), inteiro(q[1], 0, PROF))
+            if not lote.contem(*q):
+                raise Erro("Fora do seu lote.")
+            alvos.update(cantos(*q))
+        zero, nivel, sem_descer, sem_subir = self._planos(lote)
+        antes = lote.relevo
+        preso = {c: antes.get(c, 0) for cs in nivel for c in cs} | dict.fromkeys(zero, 0)
+        local = lambda d: {(x - lote.x, z - lote.z): a for (x, z), a in d.items()}
+        todos = {(x, z) for x in range(lote.x, lote.x + LOTE_L + 1) for z in range(lote.z, lote.z + LOTE_P + 1)}
+        passo = {"subir": 1, "descer": -1}.get(modo)
+        novo = mudar(local(antes), local({c: altura if passo is None else antes.get(c, 0) + passo for c in alvos}),
+                     local({**dict.fromkeys(todos, BAIXO), **dict.fromkeys(sem_descer, 0), **preso}),
+                     local({**dict.fromkeys(todos, ALTO), **dict.fromkeys(sem_subir, 0), **preso}), LOTE_L + 1, LOTE_P + 1)
+        novo = {(x + lote.x, z + lote.z): a for (x, z), a in novo.items()}
+        custo = sum(abs(novo.get(c, 0) - antes.get(c, 0)) for c in todos)
+        if not custo:
+            raise Erro("O terreno já está assim." if passo is None and all(antes.get(c, 0) == altura for c in alvos)
+                       else "Aqui não dá: o chão precisa continuar plano perto da casa, dos móveis e da calçada."
+                       if alvos & set(preso) else "O terreno não passa disso.")
+        self.mexer(m, -custo * CAT["precos"]["terreno"])
+        lote.relevo = novo
+
     def tem_escada(self, lote, andar):
         return any(z // FAIXA == andar and lote.contem(x, z) for x, z in self.degraus)
 
@@ -760,6 +844,8 @@ class Mundo:
             self._paredes(m, lote, p)
         elif op == "telhado":                 # também de graça
             lote.telhado = telhado(p.get("telhado"))
+        elif op == "relevo":
+            self._relevo(m, lote, p)
         elif op == "pisos":
             self._pisos(m, lote, p)
         else:
@@ -842,7 +928,8 @@ class Mundo:
                 "baias": l.lugar in COM_BAIAS,
                 "vago": l.tipo == "casa" and not self.gente(l.id),
                 "paredes": [[*k, *v] for k, v in l.paredes.items()],
-                "pisos": [[*k, v] for k, v in l.pisos.items()], "telhado": l.telhado}
+                "pisos": [[*k, v] for k, v in l.pisos.items()], "telhado": l.telhado,
+                "relevo": [[*k, v] for k, v in l.relevo.items()]}
 
     def gravar(self):
         if not self.arquivo:
@@ -896,6 +983,7 @@ class Mundo:
                 n.telhado = telhado(l.get("telhado", TELHADO))
             except Erro:                      # cor ou tipo que saiu do catálogo
                 pass
+            n.relevo = {(x + dx, z): a for x, z, a in l.get("relevo", [])}
             for x, z, t in l["pisos"]:
                 if t in CAT["pisos"]:
                     n.pisos[x + dx, z] = t

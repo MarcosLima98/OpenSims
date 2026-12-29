@@ -92,6 +92,7 @@ Cada jogador tem um personagem com ficha e pode trazer outros para morar com ele
 - **Distância:** duas pessoas só estão perto se o `andar` for o mesmo. Fora do térreo, só existe chão onde há piso: use `Mundo.existe(q)`.
 - **Escada:** `Mundo.saltos` liga as duas pontas, e a busca de caminho passa por ali. `conferir_andares`, no fim de cada obra, recusa piso sem apoio e gente presa.
 - **Paredes tortas:** `formas.py` descreve diagonais e curvas. Elas tomam o quadrado inteiro (`MURO`, em `Mundo.bloq`), e `lote.gd` tem as mesmas contas.
+- **Relevo:** `Lote.relevo` guarda a altura de cada canto de quadrado, em degraus de 25 cm. `relevo.py` faz a conta da encosta, e `conferir_relevo` recusa obra que deixe a casa, um móvel ou a calçada fora do plano. Árvores e arbustos (`"ladeira": true` no catálogo) acompanham o terreno. O servidor não usa a altura para mais nada: quem anda sobe e desce só no desenho, por `Lote.morro()`.
 - **No jogo:** cada andar fora do térreo é um `Lote` filho, com os dados já sem a soma. `jogo.andar_visto` diz qual aparece.
 
 ## A cidade salva

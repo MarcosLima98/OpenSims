@@ -6,7 +6,7 @@ func montar(c: Dictionary) -> void:
 	cat = c; Lote.cat = c; Objetos.cat = c; LARG = c.mapa.larg; PROF = c.mapa.prof
 	if Objetos.pecas.is_empty(): Objetos.pecas = JSON.parse_string(FileAccess.get_file_as_string("res://arte/pecas.json"))
 	for i in 10: var l = OmniLight3D.new(); l.light_color = Color("ffc98a"); l.omni_attenuation = 1.2; l.light_specular = 0.3; l.visible = false; add_child(l); luzes.append(l)
-	var chao = MeshInstance3D.new(); var pl = PlaneMesh.new(); pl.size = Vector2(900, 900); chao.mesh = pl; var mc = ShaderMaterial.new(); mc.shader = load("res://sombras/chao.gdshader"); mc.set_shader_parameter("ruido", Verde.ruido()); mat_chao = mc; chao.material_override = mc; chao.position = Vector3(LARG / 2.0, -0.02, PROF / 2.0); add_child(chao); _ruas(); _morros()
+	var chao = MeshInstance3D.new(); var pl = PlaneMesh.new(); pl.size = Vector2(900, 900); chao.mesh = pl; var mc = ShaderMaterial.new(); mc.shader = load("res://sombras/chao.gdshader"); mc.set_shader_parameter("ruido", Verde.ruido()); mat_chao = mc; mc.set_shader_parameter("tamanho", Vector2(LARG, PROF)); var mr := ShaderMaterial.new(); mr.shader = mc.shader; mr.set_shader_parameter("ruido", Verde.ruido()); Lote.mat_relevo = mr; chao.material_override = mc; chao.position = Vector3(LARG / 2.0, -0.02, PROF / 2.0); add_child(chao); _ruas(); _morros()
 
 func na_rua(x: float, z: float, folga := 2.0) -> bool:
 	for r in cat.mapa.ruas: if absf(z - r) <= folga: return true
@@ -67,8 +67,31 @@ func _morros() -> void:
 func lote(d: Dictionary) -> void:
 	var id = int(d.id); var novo = not lotes.has(id)
 	if novo: var l = Lote.new(); lotes[id] = l; add_child(l)
-	lotes[id].receber(d); refaz_ocupado = true
+	var era: Array = lotes[id].relevo.keys(); lotes[id].receber(d); refaz_ocupado = true
+	if era or lotes[id].relevo: _mascarar()
 	if novo: _entradas(lotes[id])
+
+## O gramado da cidade some onde o lote tem relevo: ali quem aparece é a malha do lote.
+var tem_relevo := false
+func _mascarar() -> void:
+	var img := Image.create(LARG, PROF, false, Image.FORMAT_R8); tem_relevo = false
+	for l: Lote in lotes.values(): for q: Vector2i in l.quadrados_do_relevo(): img.set_pixel(q.x, q.y, Color.WHITE); tem_relevo = true
+	mat_chao.set_shader_parameter("mascara", ImageTexture.create_from_image(img))
+
+## Onde o raio encontra o terreno. Desce em passos curtos e depois afina o ponto.
+func no_terreno(o: Vector3, d: Vector3) -> Vector3:
+	if d.y > -0.01: return Vector3.INF
+	var t: float = maxf(0.0, (o.y - 2.1) / -d.y); var fim: float = (o.y + 1.6) / -d.y; var antes := t; var passo_: float = maxf(0.15, (fim - t) / 300.0)
+	while t < fim:
+		var p := o + d * t
+		if p.y <= altura(p.x, p.z):
+			for i in 10:
+				var meio := (antes + t) / 2; var q := o + d * meio
+				if q.y <= altura(q.x, q.z): t = meio
+				else: antes = meio
+			return o + d * t
+		antes = t; t += passo_
+	return Vector3.INF
 
 func objeto(o: Array) -> void:
 	tirar(int(o[0])); var l = int(o[5]); de_objeto[int(o[0])] = l
@@ -177,5 +200,5 @@ func _gramar(l: Lote) -> void:
 		var q = Vector2i(floori(p.x), floori(p.z)); if l.cobertos.has(q) or l.forro_de.has(q) or l.furos.has(q) or na_rua(p.x, p.z, 3.05) or ocupado.has(q) and not de_folha.has(ocupado[q]): return false
 		var fx: float = p.x - x0; if fx > 14.25 and fx < 15.75 and (p.z - z0 if l.dados.norte else 16 - (p.z - z0)) > 6.8: return false
 		return not (l.dados.baias and fx < 6.1 and (p.z - z0 if l.dados.norte else 16 - (p.z - z0)) > 11.9)
-	l.grama = Verde.gramado(Vector2(16, 18), livre, 11000, Vector3(x0 + 8, 0, z0 + 8), int(x0 + z0)); l.add_child(l.grama)
+	l.grama = Verde.gramado(Vector2(16, 18), livre, 11000, Vector3(x0 + 8, 0, z0 + 8), int(x0 + z0), l.morro if l.relevo else Callable()); l.add_child(l.grama)
 var de_folha := {}; var mat_chao: ShaderMaterial; var visto := 0; var ver_telhado := false

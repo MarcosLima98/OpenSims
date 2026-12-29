@@ -34,12 +34,12 @@ class Reforma(Sistema):
     def construiu(self, m, lote, antes, depois):
         """Guarda só o que mudou: chave -> (como era, como ficou)."""
         p = {"lote": lote.id, "dinheiro": depois["dinheiro"] - antes["dinheiro"]}
-        for parte in ("paredes", "pisos", "objetos"):
+        for parte in ("paredes", "pisos", "relevo", "objetos"):
             a, d = antes[parte], depois[parte]
             p[parte] = {k: (a.get(k), d.get(k)) for k in {**a, **d} if a.get(k) != d.get(k)}
         p["telhado"] = (antes["telhado"], depois["telhado"])
         self.comprados |= {i for i, (a, _) in p["objetos"].items() if a is None}
-        if p["paredes"] or p["pisos"] or p["objetos"] or antes["telhado"] != depois["telhado"]:
+        if p["paredes"] or p["pisos"] or p["relevo"] or p["objetos"] or antes["telhado"] != depois["telhado"]:
             self.feitos[m.id] = [*self.feitos.get(m.id, []), p][-MAXIMO:]
             self.desfeitos.pop(m.id, None)
 
@@ -67,7 +67,7 @@ class Reforma(Sistema):
         w = self.w
         lote = w.lotes[p["lote"]]
         agora = w.retrato(lote)
-        for parte in ("paredes", "pisos", "objetos"):
+        for parte in ("paredes", "pisos", "relevo", "objetos"):
             for k, v in p[parte].items():
                 tem, tinha = agora[parte].get(k), v[1 - lado]
                 if parte == "objetos":                           # plantar ou regar não conta como mudança
@@ -90,7 +90,7 @@ class Reforma(Sistema):
         w.conferir_agua(lote, {q: v[lado] for q, v in p["pisos"].items()})
         lote.telhado = p["telhado"][lado]
         vivos = {i: w.objetos.pop(i, None) for i in p["objetos"]}
-        for guarda, parte in ((lote.paredes, "paredes"), (lote.pisos, "pisos")):
+        for guarda, parte in ((lote.paredes, "paredes"), (lote.pisos, "pisos"), (lote.relevo, "relevo")):
             for k, v in p[parte].items():
                 if v[lado] is None:
                     guarda.pop(k, None)

@@ -30,7 +30,7 @@ static func casa(l: Lote) -> Dictionary:
 		var p := subir(copiar(n.dados, n.objetos.values(), l.dados.x, l.dados.z, l.dados.x + 14, l.dados.z + 16), n.andar)
 		if not r: r = p
 		else: for k in ["paredes", "pisos", "objetos"]: r[k].append_array(p[k])
-	r["casa"] = true; r["telhado"] = l.dados.telhado; return para_lote(r, l.dados.norte)
+	r["casa"] = true; r["telhado"] = l.dados.telhado; r["relevo"] = l.dados.get("relevo", []).map(func(c): return [c[0] - l.dados.x, c[1] - l.dados.z, c[2]]); return para_lote(r, l.dados.norte)
 
 ## Gira um quarto de volta, no mesmo sentido em que os móveis giram.
 static func girar(p: Dictionary) -> Dictionary:
@@ -39,6 +39,7 @@ static func girar(p: Dictionary) -> Dictionary:
 		if a[0] in ["d", "e"]: return ["e" if a[0] == "d" else "d", _z(a[2]), w - a[1] - 1 + _f(a[2]), a[3], a[4]]
 		if a[0][0] == "c": return ["c%s%d" % [a[0][1], (int(a[0][2]) + 3) % 4], _z(a[2]), w - a[1] + _f(a[2]), a[3], a[4]]
 		return ["v", _z(a[2]), w - a[1] - 1 + _f(a[2]), a[3], a[4]] if a[0] == "h" else ["h", _z(a[2]), w - a[1] + _f(a[2]), a[3], a[4]])
+	if p.has("relevo"): r.relevo = p.relevo.map(func(c): return [c[1], w - c[0], c[2]])
 	r.pisos = p.pisos.map(func(q): return [_z(q[1]), w - q[0] - 1 + _f(q[1]), q[2]])
 	r.objetos = p.objetos.filter(func(o): return Objetos.cat.objetos.has(o[0])).map(func(o): var t := Objetos.tamanho(o[0], int(o[3])); return [o[0], _z(o[2]), w - o[1] - int(t.x) + _f(o[2]), (int(o[3]) + 1) % 4, o[4]])
 	return r
@@ -51,6 +52,7 @@ static func preco(p: Dictionary) -> int:
 	r = roundi(muros)
 	for o in p.objetos: r += int(Objetos.cat.objetos.get(o[0], {}).get("preco", 0))
 	for q in p.pisos: r += int(Objetos.cat.pisos.get(q[2], {}).get("preco", c.piso))
+	for v in p.get("relevo", []): r += absi(int(v[2])) * int(c.terreno)
 	return r
 
 # ---------- arquivos ----------
@@ -64,6 +66,7 @@ static func ler(arq: String) -> Dictionary:
 	if not d.pisos.all(func(a): return a is Array and a.size() == 3 and a[2] is String and a.slice(0, 2).all(inteiro)): return {}
 	if not d.objetos.all(func(a): return a is Array and a.size() == 5 and a[0] is String and a.slice(1).all(inteiro)): return {}
 	var t: Variant = d.get("telhado"); if not (t is Array and t.size() == 3 and t[0] is String and Objetos.cat.telhados.tipos.has(t[0]) and t[1] is int and t[2] is int): d.erase("telhado")
+	var rel: Variant = d.get("relevo"); if not (rel is Array and rel.all(func(c): return c is Array and c.size() == 3 and c.all(inteiro))): d.erase("relevo")
 	d["arq"] = arq; return d
 
 static func todas() -> Array:

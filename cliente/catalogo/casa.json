@@ -14,5 +14,5 @@
   "cores": [{"nome":"Barro","cor":"#c4694a"},{"nome":"Vermelho","cor":"#8e3b30"},{"nome":"Café","cor":"#5d4336"},{"nome":"Ardósia","cor":"#59636b"},{"nome":"Verde","cor":"#4f6f5a"},{"nome":"Areia","cor":"#c9ae84"}]
  },
  "tintas": ["#f3e6cc","#e8a87c","#7fb7a6","#d96c5f","#8fa9d0","#e9c25b"],
- "precos": {"parede":12,"porta":40,"janela":30,"piso":4,"pintura":2,"cerca":8,"portao":35,"mureta":10}
+ "precos": {"parede":12,"porta":40,"janela":30,"piso":4,"pintura":2,"cerca":8,"portao":35,"mureta":10,"terreno":1}
 }

@@ -51,7 +51,7 @@ func ver(p: Dictionary) -> void:
 	if p.minha: d.add_child(ui.ficha("Apagar", false, func(): ui.confirmar("Apagar " + p.nome, "A planta guardada some do seu computador. A sua casa não muda.", "Apagar", func(): DirAccess.remove_absolute(ProjectSettings.globalize_path(p.arq)); jogo.obra.pintar())))
 
 func trocar(p: Dictionary) -> void: _enviar(Planta.para_lote(p, jogo.obra.lote().norte), 0, 0, true)
-func _enviar(p: Dictionary, x: int, z: int, limpar: bool) -> void: enviar({"t": "colar", "x": x, "z": z, "limpar": limpar, "planta": {"paredes": p.paredes, "pisos": p.pisos, "objetos": p.objetos}.merged({"telhado": p.telhado} if p.has("telhado") else {})}); jogo.som("por")
+func _enviar(p: Dictionary, x: int, z: int, limpar: bool) -> void: enviar({"t": "colar", "x": x, "z": z, "limpar": limpar, "planta": {"paredes": p.paredes, "pisos": p.pisos, "objetos": p.objetos}.merged({"telhado": p.telhado} if p.has("telhado") else {}).merged({"relevo": p.relevo} if limpar and p.has("relevo") else {})}); jogo.som("por")
 
 # ---------- na casa ----------
 func _canto() -> Vector2i: var g: Vector2 = jogo.obra.g; return Vector2i(roundi(g.x - mao.l / 2.0), roundi(g.y - mao.p / 2.0))
