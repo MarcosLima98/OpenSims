@@ -1,0 +1,63 @@
+{
+ "nome": "Téo",
+ "sexo": 1.0,
+ "origem": {
+  "caucasian": 0.6,
+  "african": 0.4
+ },
+ "musculo": -0.1,
+ "peso": 0.05,
+ "altura": 0.05,
+ "proporcao": 0.7,
+ "alvos": {
+  "eyes/l-eye-scale-incr": 0.4,
+  "eyes/r-eye-scale-incr": 0.4,
+  "mouth/mouth-angles-up": 0.3,
+  "nose/nose-scale-horiz-decr": 0.15,
+  "head/head-oval": 0.3,
+  "chin/chin-prominent-incr": 0.2,
+  "expression/units/caucasian/eyebrows-left-inner-up": 0.45,
+  "expression/units/caucasian/eyebrows-left-up": 0.25,
+  "expression/units/caucasian/eyebrows-right-inner-up": 0.45,
+  "expression/units/caucasian/eyebrows-right-up": 0.25,
+  "expression/units/caucasian/mouth-corner-puller": 0.18
+ },
+ "solado": 0.025,
+ "pecas": [
+  [
+   "olhos",
+   "ex/mh/eyes/high-poly/high-poly.mhclo",
+   true
+  ],
+  [
+   "cilios",
+   "ex/sis/eyelashes/eyelashes01/eyelashes01.mhclo",
+   true
+  ],
+  [
+   "sobrancelha",
+   "ex/sis/eyebrows/eyebrow012/eyebrow012.mhclo",
+   true
+  ],
+  [
+   "dentes",
+   "ex/sis/teeth/teeth_base/teeth_base.mhclo",
+   true
+  ],
+  [
+   "sapato",
+   "ex/sis/clothes/shoes01/shoes01.mhclo",
+   false
+  ],
+  [
+   "conjunto",
+   "ex/sis/clothes/male_casualsuit06/male_casualsuit06.mhclo",
+   false
+  ],
+  [
+   "cabelo",
+   "ex/sis/hair/short02/short02.mhclo",
+   false
+  ]
+ ]
+}

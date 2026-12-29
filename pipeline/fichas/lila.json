@@ -1,0 +1,85 @@
+{
+ "nome": "Lila",
+ "sexo": 0.0,
+ "origem": {
+  "african": 0.4,
+  "caucasian": 0.35,
+  "asian": 0.25
+ },
+ "musculo": -0.25,
+ "peso": -0.4,
+ "altura": 0.0,
+ "proporcao": 0.75,
+ "busto": 0.0,
+ "alvos": {
+  "eyes/l-eye-scale-incr": 0.55,
+  "eyes/r-eye-scale-incr": 0.55,
+  "eyes/l-eye-height2-incr": 0.35,
+  "eyes/r-eye-height2-incr": 0.35,
+  "eyes/l-eye-corner2-up": 0.3,
+  "eyes/r-eye-corner2-up": 0.3,
+  "mouth/mouth-upperlip-volume-incr": 0.45,
+  "mouth/mouth-lowerlip-volume-incr": 0.4,
+  "mouth/mouth-angles-up": 0.35,
+  "nose/nose-scale-horiz-decr": 0.25,
+  "nose/nose-point-up": 0.25,
+  "chin/chin-width-decr": 0.35,
+  "head/head-oval": 0.5,
+  "cheek/l-cheek-volume-incr": 0.3,
+  "cheek/r-cheek-volume-incr": 0.3,
+  "cheek/l-cheek-bones-incr": 0.2,
+  "cheek/r-cheek-bones-incr": 0.2,
+  "neck/neck-scale-horiz-decr": 0.3,
+  "torso/torso-scale-horiz-decr": 0.35,
+  "hip/hip-scale-horiz-incr": 0.05,
+  "mouth/mouth-scale-horiz-decr": 0.1,
+  "expression/units/caucasian/eyebrows-left-inner-up": 0.45,
+  "expression/units/caucasian/eyebrows-left-up": 0.25,
+  "expression/units/caucasian/eyebrows-right-inner-up": 0.45,
+  "expression/units/caucasian/eyebrows-right-up": 0.25,
+  "expression/units/caucasian/mouth-corner-puller": 0.18
+ },
+ "solado": 0.025,
+ "pecas": [
+  [
+   "olhos",
+   "ex/mh/eyes/high-poly/high-poly.mhclo",
+   true
+  ],
+  [
+   "cilios",
+   "ex/sis/eyelashes/eyelashes03/eyelashes03.mhclo",
+   true
+  ],
+  [
+   "sobrancelha",
+   "ex/sis/eyebrows/eyebrow010/eyebrow010.mhclo",
+   true
+  ],
+  [
+   "dentes",
+   "ex/sis/teeth/teeth_base/teeth_base.mhclo",
+   true
+  ],
+  [
+   "sapato",
+   "ex/pecas/toigo_ankle_boots_female/toigo_ankle_boots_female.mhclo",
+   false
+  ],
+  [
+   "calca",
+   "ex/pecas/toigo_wool_pants/toigo_wool_pants.mhclo",
+   false
+  ],
+  [
+   "blusa",
+   "ex/pecas/toigo_fisherman_sweater/toigo_fisherman_sweater.mhclo",
+   false
+  ],
+  [
+   "cabelo",
+   "ex/pecas/rehmanpolanski_hair_bun_brown/rehmanpolanski_hair_bun_brown.mhclo",
+   false
+  ]
+ ]
+}

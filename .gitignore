@@ -1,0 +1,20 @@
+# cidades e personagens de quem joga: nunca vão para o repositório
+dados/
+*.localstorage
+fichas.json
+
+# programa do Godot e o que ele gera
+ferramentas/
+.godot/
+
+# pacotes de arte baixados por pipeline/baixar.py
+arte-original/
+
+__pycache__/
+*.pyc
+.venv/
+.env
+.vscode/
+.idea/
+*~
+.DS_Store

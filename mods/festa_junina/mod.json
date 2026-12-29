@@ -1,0 +1,70 @@
+{
+ "formato": 1,
+ "id": "festa_junina",
+ "nome": "Festa Junina",
+ "autor": "OpenSim",
+ "versao": "1.0",
+ "licenca": "MIT",
+ "descricao": "Exemplo de mod: fogueira, barraca, bandeirinhas, um carro enfeitado e uma carreira de quitandas.",
+ "tintas": ["#c94f7c", "#5b8f3a"],
+ "pisos": {
+  "terra_batida": {"nome": "Terra batida", "cor": "#b07a4e"}
+ },
+ "acoes": {
+  "pular_fogueira": {"nome": "Pular a fogueira", "icone": "🔥", "pose": "dancar", "dur": 15, "nec": {"lazer": 34, "energia": -4}, "hab": "folego", "sozinho": true},
+  "comer_canjica": {"nome": "Comer canjica", "icone": "🥣", "pose": "usar", "dur": 14, "nec": {"fome": 48, "lazer": 6}, "custo": 6, "sozinho": true},
+  "vender_doce": {"nome": "Fazer e vender paçoca", "icone": "🥜", "pose": "usar", "dur": 60, "hab": "culinaria", "venda": [22, 10], "custo": 6}
+ },
+ "objetos": {
+  "fogueira": {"nome": "Fogueira", "categoria": "jardim", "preco": 120, "w": 2, "d": 2, "h": 1.6, "luz": [0.9, 8], "acoes": ["pular_fogueira"], "modelo": [
+   {"forma": "caixa", "em": [0, 0, -0.45], "tam": [1.3, 0.2, 0.2], "cor": "#7c4d2e"},
+   {"forma": "caixa", "em": [0, 0, 0.45], "tam": [1.3, 0.2, 0.2], "cor": "#7c4d2e"},
+   {"forma": "caixa", "em": [-0.45, 0.2, 0], "tam": [0.2, 0.2, 1.3], "cor": "#8c5a36"},
+   {"forma": "caixa", "em": [0.45, 0.2, 0], "tam": [0.2, 0.2, 1.3], "cor": "#8c5a36"},
+   {"forma": "caixa", "em": [0, 0.4, -0.35], "tam": [1.1, 0.2, 0.2], "cor": "#7c4d2e"},
+   {"forma": "caixa", "em": [0, 0.4, 0.35], "tam": [1.1, 0.2, 0.2], "cor": "#7c4d2e"},
+   {"forma": "cilindro", "em": [0, 0.1, 0], "raio": [0.36, 0], "alt": 1.4, "cor": "#ff8a2a", "brilho": 2, "lados": 7},
+   {"forma": "cilindro", "em": [0.1, 0.1, 0.08], "raio": [0.24, 0], "alt": 1.0, "cor": "#ffd257", "brilho": 2, "lados": 6}
+  ]},
+  "barraca": {"nome": "Barraca de quitandas", "categoria": "cozinha", "preco": 240, "w": 2, "d": 1, "h": 2.3, "acoes": ["comer_canjica", "vender_doce"], "modelo": [
+   {"forma": "caixa", "em": [0, 0, 0], "tam": [1.9, 0.9, 0.7], "cor": "#b98352"},
+   {"forma": "caixa", "em": [0, 0.9, 0.05], "tam": [2, 0.06, 0.86], "cor": "#f4ead5"},
+   {"forma": "cilindro", "em": [-0.9, 0.9, -0.3], "raio": [0.04, 0.04], "alt": 1.2, "cor": "#7c4d2e"},
+   {"forma": "cilindro", "em": [0.9, 0.9, -0.3], "raio": [0.04, 0.04], "alt": 1.2, "cor": "#7c4d2e"},
+   {"forma": "caixa", "em": [-0.75, 2.05, 0], "tam": [0.5, 0.06, 1.1], "cor": "$cor", "gira": [12, 0, 0]},
+   {"forma": "caixa", "em": [-0.25, 2.05, 0], "tam": [0.5, 0.06, 1.1], "cor": "#fff6e2", "gira": [12, 0, 0]},
+   {"forma": "caixa", "em": [0.25, 2.05, 0], "tam": [0.5, 0.06, 1.1], "cor": "$cor", "gira": [12, 0, 0]},
+   {"forma": "caixa", "em": [0.75, 2.05, 0], "tam": [0.5, 0.06, 1.1], "cor": "#fff6e2", "gira": [12, 0, 0]},
+   {"forma": "esfera", "em": [-0.5, 1.02, 0], "raio": [0.14, 0.08, 0.14], "cor": "#e9c25b"},
+   {"forma": "cilindro", "em": [0.4, 0.96, 0], "raio": [0.18, 0.22], "alt": 0.16, "cor": "#b85f3e"}
+  ]},
+  "mastro": {"nome": "Mastro de bandeirinhas", "categoria": "decoracao", "preco": 60, "w": 1, "d": 1, "h": 3.4, "modelo": [
+   {"forma": "cilindro", "em": [0, 0, 0], "raio": [0.16, 0.12], "alt": 0.12, "cor": "#7c4d2e"},
+   {"forma": "cilindro", "em": [0, 0.1, 0], "raio": [0.045, 0.03], "alt": 3.1, "cor": "#cf9a63"},
+   {"forma": "caixa", "em": [0.26, 2.7, 0], "tam": [0.46, 0.4, 0.02], "cor": "$cor"},
+   {"forma": "caixa", "em": [0.26, 2.2, 0], "tam": [0.46, 0.4, 0.02], "cor": "#e9c25b", "gira": [0, 25, 0]},
+   {"forma": "caixa", "em": [0.26, 1.7, 0], "tam": [0.46, 0.4, 0.02], "cor": "#3f8f86", "gira": [0, -20, 0]},
+   {"forma": "esfera", "em": [0, 3.24, 0], "raio": [0.09, 0.09, 0.09], "cor": "#e9c25b"}
+  ]}
+ },
+ "carros": {
+  "quadrilha": {"nome": "Quadrilha", "desc": "Jipinho de festa com lampiões e bandeirinhas.", "preco": 2100, "vmax": 9.5, "acel": 4, "gasto": 1, "lugares": 4, "grama": 0.8,
+   "forma": {"comp": 3.3, "larg": 1.6, "corpo": 0.6, "cabine": [-0.8, 0.25], "teto": 0.55, "estilo": "aberto", "redondo": 0.08, "roda": 0.36},
+   "enfeites": [
+    {"forma": "caixa", "em": [0, 1.5, -1.2], "tam": [1.4, 0.05, 0.05], "cor": "#7c4d2e"},
+    {"forma": "cilindro", "em": [-0.68, 0.9, -1.2], "raio": [0.03, 0.03], "alt": 0.62, "cor": "#7c4d2e"},
+    {"forma": "cilindro", "em": [0.68, 0.9, -1.2], "raio": [0.03, 0.03], "alt": 0.62, "cor": "#7c4d2e"},
+    {"forma": "caixa", "em": [-0.45, 1.28, -1.2], "tam": [0.22, 0.22, 0.02], "cor": "#e9c25b"},
+    {"forma": "caixa", "em": [0, 1.28, -1.2], "tam": [0.22, 0.22, 0.02], "cor": "#3f8f86"},
+    {"forma": "caixa", "em": [0.45, 1.28, -1.2], "tam": [0.22, 0.22, 0.02], "cor": "#c94f7c"}
+   ]}
+ },
+ "carreiras": {
+  "quitandas": {"nome": "Quitandas", "icone": "🌽", "desc": "Milho, amendoim e fila na banca do mercado.", "lugar": "mercado", "hab": "culinaria", "posto": ["banca"], "pose": "usar", "turno": [13, 19], "folgas": [2], "missoes": ["comer_canjica", "milho"],
+   "niveis": [{"nome": "Descasca milho", "hora": 35, "pede": 0}, {"nome": "Mexe o tacho", "hora": 45, "pede": 1}, {"nome": "Banca montada", "hora": 58, "pede": 2}, {"nome": "Fila na porta", "hora": 74, "pede": 3}],
+   "ramos": {
+    "arraial": {"nome": "Arraial", "desc": "A festa inteira por sua conta.", "niveis": [{"nome": "Dono da canjica", "hora": 90, "pede": 5}, {"nome": "Noite de São João", "hora": 112, "pede": 7}, {"nome": "Arraial da cidade", "hora": 142, "pede": 9}]},
+    "receitas": {"nome": "Receitas antigas", "desc": "O caderno da avó virou livro.", "niveis": [{"nome": "Caderno manchado", "hora": 90, "pede": 5}, {"nome": "Ponto exato", "hora": 114, "pede": 7}, {"nome": "Livro na estante", "hora": 144, "pede": 9}]}
+   }}
+ }
+}

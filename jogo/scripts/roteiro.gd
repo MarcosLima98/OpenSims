@@ -1,0 +1,106 @@
+extends Node
+## Passeio automático pelo jogo, usado nos testes: cada roteiro clica, espera, confere e fotografa.
+var j: Node; var erros := 0
+
+func _ready() -> void: j = get_parent(); await get_tree().process_frame; await call(OS.get_environment("ROTEIRO")); print("ROTEIRO fim, erros: ", erros); j.rede.fechar(); j._parar_servidor(); OS.delay_msec(300); OS.kill(OS.get_process_id())
+
+func foto(n: String, quadros := 4) -> void:
+	for i in quadros: await get_tree().process_frame
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(OS.get_environment("FOTO") + "/" + n + ".png"); print("FOTO ", n, " tri ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " desenhos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+func ate(cond: Callable, seg := 20.0) -> bool:
+	var t := Time.get_ticks_msec()
+	while not cond.call(): await get_tree().process_frame; if Time.get_ticks_msec() - t > seg * 1000: return false
+	return true
+func ok(n: String, v: bool) -> void: print("OK     " if v else "FALHOU ", n); erros += 0 if v else 1
+func ver(x: float, z: float, d: float, i := 0.7, g := 0.45, y := 0.8) -> void: j.seguir = false; j.foco = Vector3(x, y, z); j.dist = d; j.incl = i; j.giro = g
+func meu() -> Morador: return j.gente[j.voce].no
+
+func entrar_nova() -> void:
+	j._quer("abrir", false); ok("tela de criação", await ate(func(): return j.ui.tela_cria != null, 30))
+	j.rede.enviar({"t": "criar", "nome": "Marisol", "ap": {"base": 0, "corpo": 0, "cabelo": 7, "roupa": 2, "acess": 1, "pele": "#b98058", "corcabelo": "#4a2b1b", "corroupa": "#3f7467", "corbaixo": "#5f638f"}, "tracos": ["criativo", "sociavel"]})
+	ok("entrou na cidade", await ate(func(): return j.na_cidade, 30))
+
+func passeio() -> void:
+	await foto("r0", 6); var t := Time.get_ticks_msec(); j._quer("abrir", false); await ate(func(): return j.ui.tela_cria != null or j.na_cidade, 30); print("abriu em ms ", Time.get_ticks_msec() - t); if j.ui.tela_cria: await foto("r1", 5)
+	if not j.na_cidade: j.rede.enviar({"t": "criar", "nome": "Marisol", "ap": {"base": 0, "corpo": 0, "cabelo": 7, "roupa": 2, "acess": 1, "pele": "#b98058", "corcabelo": "#4a2b1b", "corroupa": "#3f7467", "corbaixo": "#5f638f"}, "tracos": ["criativo", "sociavel"]})
+	t = Time.get_ticks_msec(); await ate(func(): return j.na_cidade, 30); print("montou em ms ", Time.get_ticks_msec() - t); await foto("r2", 8); ver(80, 50, 70, 0.75); await foto("r3", 6)
+	ver(51, 16, 17, 0.6); await foto("r4", 6)
+
+func entrar() -> void: j._quer("abrir", false); ok("entrou na cidade", await ate(func(): return j.na_cidade, 60)); await get_tree().create_timer(1.0).timeout
+
+func acao(tipo: String, ac: String) -> Dictionary:
+	var c: Vector3 = meu().position; var m = {}; var md := INF
+	for o in j.cidade.todos(): if o.tipo == tipo and (o.no.position - c).length() < md: md = (o.no.position - c).length(); m = o
+	j.rede.enviar({"t": "acao", "tipo": "obj", "acao": ac, "alvo": m.id}); return m
+
+func poses() -> void:
+	await entrar(); var l: Dictionary = j.lotes[j.eu.casa]; print("casa ", l.x, ",", l.z, " norte ", l.norte)
+	for q in [["cama", "cochilar", "deitar"], ["cadeira", "sentar", "sentar"], ["chuveiro", "banho", "banho"], ["geladeira", "lanche", "usar"]]:
+		acao(q[0], q[1]); ok(q[1], await ate(func(): return meu().pose == q[2], 40)); await get_tree().create_timer(1.2).timeout; var p := meu().position; ver(p.x, p.z, 5.5, 0.75, 0.5, 0.7); await foto("s_" + q[0], 5)
+		j.rede.enviar({"t": "cancelar", "id": j.eu.fila[0].id if j.eu.fila else 0}); await get_tree().create_timer(0.6).timeout
+
+func medir() -> void:
+	await entrar(); var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
+	for q in [["rua", 51, 27, 16, 0.6], ["casa", 19, 16, 13, 0.85], ["cidade", 80, 50, 70, 0.75], ["dirigindo", 80, 28, 10, 0.3]]:
+		ver(q[1], q[2], q[3], q[4]); await get_tree().create_timer(2.5).timeout; var t0 := Time.get_ticks_usec(); var n := 0; var g := 0.0; var c := 0.0
+		while Time.get_ticks_usec() - t0 < 3000000: await get_tree().process_frame; n += 1; g += RenderingServer.viewport_get_measured_render_time_gpu(vp); c += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+		print("MEDE %-10s %.0f qps  gpu %.1f  desenho cpu %.1f  script %.1f  tri %d  chamadas %d" % [q[0], n / 3.0, g / n, c / n, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+
+func deitada() -> void:
+	await entrar(); acao("cama", "cochilar"); await ate(func(): return meu().pose == "deitar", 40); await get_tree().create_timer(0.8).timeout; var p := meu().position; print("MEDE ", p, " rot ", meu().rotation.y); ver(p.x, p.z, 5, 0.7, 0.6, 0.7); await foto("t1", 4); ver(p.x, p.z, 5, 1.4, 0.0, 0.7); await foto("t2", 4)
+
+func painel_e_trabalho() -> void:
+	await entrar(); j.rede.enviar({"t": "emprego", "op": "entrar", "carreira": "voz"}); j.rede.enviar({"t": "carro", "op": "comprar", "modelo": "andorinha", "cor": 0}); await get_tree().create_timer(1.5).timeout
+	j.ui._aba("Trabalho"); await foto("u1", 6); j.ui._aba("Carros"); await foto("u2", 4); j.ui.loja(); await foto("u3", 8); j.ui.abrir_mapa(); await foto("u4", 6); j.ui.fechar_janela(); j.ui._aba("Carros")
+	var c: Dictionary = j.carros.values().filter(func(q): return q.lote == j.eu.casa)[0]; ok("indo de carro ao trabalho", await ate(func(): return j.eu.carro != null, 60)); ver(c.x, c.z, 9, 0.35, 0.8); j.seguir = true; await get_tree().create_timer(6.0).timeout; await foto("u5", 4)
+	ok("chegou e trabalha", await ate(func(): return j.eu.trab and j.eu.trab.min > 1, 90)); var p := meu().position; ver(p.x, p.z, 8, 0.7, 2.6); await get_tree().create_timer(1.0).timeout; await foto("u6", 5)
+
+func tecla(k: Key, liga: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = liga; Input.parse_input_event(e)
+
+func volante() -> void:
+	await entrar(); j.rede.enviar({"t": "carro", "op": "comprar", "modelo": "cabrita", "cor": 2}); await get_tree().create_timer(1.0).timeout; var c: Dictionary = j.carros.values().filter(func(q): return q.lote == j.eu.casa)[0]
+	j.rede.enviar({"t": "entrar_carro", "id": c.id}); ok("entrou no carro", await ate(func(): return j.motorista(), 40)); await foto("v1", 4); var z0: float = c.z
+	tecla(KEY_S, true); await get_tree().create_timer(1.35).timeout; tecla(KEY_A, true); await get_tree().create_timer(1.9).timeout; tecla(KEY_S, false); tecla(KEY_A, false); tecla(KEY_SPACE, true); await get_tree().create_timer(0.8).timeout; tecla(KEY_SPACE, false); ok("saiu da vaga", absf(c.z - z0) > 3); print("MEDE pos ", c.x, " ", c.z, " rot ", c.rot); await foto("v2", 4)
+	tecla(KEY_W, true); await get_tree().create_timer(0.4).timeout; var a := Vector2(c.x, c.z); await get_tree().create_timer(1.8).timeout; var v: float = c.vel; print("MEDE vel ", v, " rot ", c.rot, " andou ", a.distance_to(Vector2(c.x, c.z))); await foto("v3", 2); tecla(KEY_W, false); ok("andou para a frente", v > 3); tecla(KEY_SPACE, true); await get_tree().create_timer(1.6).timeout; tecla(KEY_SPACE, false); print("MEDE pos ", c.x, " ", c.z, " tanque ", j.eu.tanques); j.rede.enviar({"t": "sair_carro"}); ok("saiu do carro", await ate(func(): return j.eu.carro == null, 5))
+
+func reforma() -> void:
+	await entrar(); j.obra.abrir(); ok("abriu a reforma", j.obra.ativa); var l: Dictionary = j.lotes[j.eu.casa]; await foto("w1", 8); var n: int = j.cidade.lotes[l.id].objetos.size(); var norte: bool = l.norte
+	j.obra.aba = "jardim"; j.obra.ferramenta({"f": "por", "tipo": "banco"}); var z: float = l.z + (14.0 if norte else 1.0); j.obra.g = Vector2(l.x + 5.0, z + 0.5); await foto("w2", 4); j.obra.soltar(Vector2.ZERO); ok("comprou um banco", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == n + 1, 5))
+	var np: int = l.paredes.size(); j.obra.aba = "estrutura"; j.obra.ferramenta({"f": "parede"}); j.obra.g = Vector2(l.x + 1, z - 1); j.obra.apertar(); j.obra.g = Vector2(l.x + 1, z + 1); j.obra.soltar(Vector2.ZERO); ok("ergueu parede", await ate(func(): return j.lotes[l.id].paredes.size() == np + 2, 5))
+	j.obra.ferramenta({"f": "pintar", "cor": 3}); var a: Array = l.paredes[0]; j.obra.g = Vector2(a[1] + (0.5 if a[0] == "h" else 0.0), a[2] + (0.5 if a[0] == "v" else 0.0)); j.obra.apertar(); await foto("w3", 4); j.obra.soltar(Vector2.ZERO); ok("pintou", await ate(func(): return j.lotes[l.id].paredes.any(func(p): return p[0] == a[0] and p[1] == a[1] and p[2] == a[2] and p[4] == 3), 5))
+	j.obra.aba = "pisos"; j.obra.ferramenta({"f": "piso", "piso": "pedra"}); var npi: int = l.pisos.size(); j.obra.g = Vector2(l.x + 9.5, z + 0.5); j.obra.apertar(); j.obra.g = Vector2(l.x + 11.5, z + 1.5); j.obra.soltar(Vector2.ZERO); ok("colocou piso", await ate(func(): return j.lotes[l.id].pisos.size() > npi, 5)); await foto("w4", 5); j.obra.fechar()
+
+func noite() -> void: await entrar(); await get_tree().create_timer(1.5).timeout; await foto("x1", 6); var l: Dictionary = j.lotes[j.eu.casa]; ver(l.x + 7, l.z + 8, 14, 0.8); await get_tree().create_timer(1.2).timeout; await foto("x2", 5); ver(80, 28, 30, 0.35, 1.1); await get_tree().create_timer(1.2).timeout; await foto("x3", 5)
+
+func visita() -> void:
+	j._quer("visitar", "127.0.0.1:8471"); ok("abriu a cidade do amigo", await ate(func(): return j.ui.tela_cria != null or j.na_cidade, 60)); ok("recebeu os mods dela", j.cat.objetos.has("festa_junina:fogueira"))
+	j.rede.enviar({"t": "criar", "nome": "Marcela", "ap": Interface.sortear(1), "tracos": ["criativo", "sociavel"]}); ok("entrou", await ate(func(): return j.na_cidade, 60)); ok("viu a amiga", await ate(func(): return j.gente.values().any(func(g): return g.nome == "Bia"), 10))
+	ok("ouviu a amiga", await ate(func(): return j.ui.falas.get_children().any(func(l): return "oi" in l.text), 15)); var l: Dictionary = j.lotes[j.eu.casa]; var z: float = l.z + (14.0 if l.norte else 0.0); j.obra.abrir()
+	for q in [["festa_junina:mastro", 1, 0], ["festa_junina:fogueira", 3, 0], ["festa_junina:barraca", 9, 0]]: j.rede.enviar({"t": "construir", "op": "comprar", "tipo": q[0], "x": l.x + q[1], "z": int(z), "rot": 0 if l.norte else 2, "cor": 0}); await get_tree().create_timer(0.4).timeout
+	ok("montou móveis do mod", j.cidade.lotes[l.id].objetos.values().any(func(o): return o.tipo == "festa_junina:fogueira")); j.obra.fechar(); ver(l.x + 6, z + 1, 11, 0.6, 0.4 if l.norte else 2.8); await foto("y1", 8); var b: Dictionary = j.gente.values().filter(func(g): return g.nome == "Bia")[0]; ver(b.no.position.x, b.no.position.z, 7, 0.4); await get_tree().create_timer(1.0).timeout; await foto("y2", 4)
+
+func lugares() -> void:
+	await entrar()
+	for q in [["garagem", 107, 14], ["teatro", 123, 14], ["radio", 107, 41], ["clinica", 35, 83], ["biblioteca", 51, 57], ["mercado", 107, 57], ["parque", 51, 82], ["cooperativa", 51, 40]]: ver(q[1], q[2], 13.5, 0.85, 0.4 if q[0] in ["garagem", "teatro", "biblioteca", "mercado"] else 2.75); await get_tree().create_timer(1.3).timeout; await foto("z_" + q[0], 3)
+
+func estante() -> void:
+	await entrar(); ver(51, 53, 6, 0.55, 0.35); await get_tree().create_timer(1.3).timeout; await foto("e1", 4)
+
+## Abre uma cópia da cidade salva de verdade, com a ficha guardada no computador.
+func salva() -> void:
+	j._quer("abrir", false); ok("abriu a cidade salva", await ate(func(): return j.na_cidade, 60)); print("MEDE pessoa ", j.gente[j.voce].nome, " casa ", j.eu.casa, " dinheiro ", j.eu.dinheiro, " minuto ", j.minuto); await get_tree().create_timer(1.5).timeout; j._trocar_aparencia(); await foto("f1", 8); j._quer("aparencia", meu().ap.merged({"base": 1}, true)); ok("mudou a aparência", await ate(func(): return meu().ap.base == 1, 5)); await get_tree().create_timer(1.0).timeout; await foto("f2", 4)
+
+func clique(p: Vector2) -> void:
+	for liga in [true, false]:
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = liga; e.position = p; e.global_position = p; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
+func apertar(t: String) -> bool:
+	for b in j.ui.raiz.find_children("*", "Button", true, false): if b.text.begins_with(t) and b.is_visible_in_tree() and not b.disabled: await clique(b.get_global_rect().get_center() * get_viewport().get_screen_transform().get_scale()); return true
+	return false
+
+## Só com o mouse e o teclado: abre a cidade, escolhe ações, compra carro e fecha.
+func cliques() -> void:
+	ok("botão jogar", await apertar("Jogar na minha")); ok("entrou", await ate(func(): return j.na_cidade, 60)); await get_tree().create_timer(1.0).timeout; var l: Dictionary = j.lotes[j.eu.casa]; ver(l.x + 7, l.z + 8, 13, 1.0); await get_tree().create_timer(1.5).timeout
+	var g: Dictionary = j.cidade.lotes[l.id].objetos.values().filter(func(o): return o.tipo == "geladeira")[0]; await clique(j.cam.unproject_position(g.no.position + Vector3(0, 1.2, 0)) * get_viewport().get_screen_transform().get_scale()); ok("menu da geladeira", j.ui.menu != null); await get_tree().create_timer(0.3).timeout; await foto("c1", 2); ok("escolheu lanche", await apertar("Fazer um lanche")); ok("foi para a fila", await ate(func(): return j.eu.fila.any(func(t): return "lanche" in t.nome), 5))
+	ok("aba Carros", await apertar("Carros")); await get_tree().create_timer(0.3).timeout; ok("abriu a loja", await apertar("Ver carros")); await get_tree().create_timer(1.0).timeout; ok("comprou", await apertar("Comprar")); ok("carro na vaga", await ate(func(): return j.carros.values().any(func(c): return c.lote == j.eu.casa), 5))
+	ok("aba Trabalho", await apertar("Trabalho")); await get_tree().create_timer(0.3).timeout; ok("entrou na carreira", await apertar("Entrar")); ok("tem emprego", await ate(func(): return j.eu.trab != null, 5)); var z: Dictionary = j.gente.values().filter(func(q): return q.npc)[0]; ver(z.no.position.x, z.no.position.z, 7, 0.8); await get_tree().create_timer(0.6).timeout; await clique(j.cam.unproject_position(z.no.position + Vector3(0, 1.0, 0)) * get_viewport().get_screen_transform().get_scale()); ok("menu de pessoa", j.ui.menu != null); await foto("c2", 2); j.ui.fechar()
+	j._notification(NOTIFICATION_WM_CLOSE_REQUEST); await get_tree().create_timer(2.0).timeout

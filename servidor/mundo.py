@@ -1,0 +1,599 @@
+"""Estado da cidade: lotes, paredes, objetos, moradores, construção e gravação."""
+import hashlib
+import json
+import math
+import os
+import re
+import secrets
+from pathlib import Path
+
+from .caminho import ORTO, aresta, buscar
+
+RAIZ = Path(__file__).resolve().parent.parent
+CAT = json.loads((RAIZ / "cliente" / "catalogo.json").read_text(encoding="utf-8"))
+MODS = []                      # conteúdo dos mods ligados, como veio nos arquivos
+NECS = list(CAT["necessidades"])
+HABS = list(CAT["habilidades"])
+
+LARG, PROF = CAT["mapa"]["larg"], CAT["mapa"]["prof"]   # tamanho da cidade em quadrados de 1 m
+LOTE_L, LOTE_P = 14, 16
+PAREDE, PORTA, JANELA = 1, 2, 3
+CORES_APARENCIA = re.compile(r"^#[0-9a-f]{6}$")
+VERSAO = 2
+MAX_CARROS = 2                 # por casa
+
+
+class Erro(Exception):
+    """Pedido recusado; a mensagem é mostrada ao jogador."""
+
+
+def inteiro(v, lo, hi):
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise Erro("Pedido inválido.")
+    return v
+
+
+def limpar_texto(t, maximo):
+    if not isinstance(t, str):
+        raise Erro("Texto inválido.")
+    t = "".join(c for c in t if c.isprintable())
+    return re.sub(r"\s+", " ", t).strip()[:maximo]
+
+
+def resumo(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+COM_BAIAS = {"garagem", "teatro", "radio", "clinica", "biblioteca", "mercado", "parque"}
+
+
+class Lote:
+    def __init__(self, id, x, z, tipo, nome, norte):
+        self.id, self.x, self.z = id, x, z
+        self.tipo, self.nome = tipo, nome     # tipo: "publico" ou "casa"
+        self.norte = norte                    # fica ao norte da rua
+        self.dinheiro = 0.0
+        self.aberta = True
+        self.lugar = ""                       # apelido dos lotes públicos, usado pelas carreiras
+        self.paredes = {}                     # (o, x, z) -> [tipo, cor]
+        self.pisos = {}                       # (x, z) -> piso
+
+    def contem(self, x, z):
+        return self.x <= x < self.x + LOTE_L and self.z <= z < self.z + LOTE_P
+
+    @property
+    def rua(self):
+        """Linha central da rua em frente."""
+        return self.z + 20 if self.norte else self.z - 4
+
+    def baia(self, x, z):
+        """Quadrado de estacionamento dentro de um lote público."""
+        if self.lugar not in COM_BAIAS:
+            return False
+        zl = z - self.z if self.norte else LOTE_P - 1 - (z - self.z)
+        return 0 <= x - self.x < 6 and 12 <= zl < LOTE_P
+
+    def contem_aresta(self, o, x, z):
+        lx, lz = (LOTE_L, LOTE_P - 1) if o == "v" else (LOTE_L - 1, LOTE_P)
+        return self.x <= x <= self.x + lx and self.z <= z <= self.z + lz
+
+
+class Objeto:
+    def __init__(self, id, tipo, x, z, rot, lote, cor=0, est=None):
+        self.id, self.tipo, self.x, self.z = id, tipo, x, z
+        self.rot, self.lote, self.cor = rot, lote, cor
+        self.est = est if est is not None else ({"f": "vazio", "c": 0} if tipo == "canteiro" else {})
+        self.uso = {}                         # vaga -> id do morador
+
+    @property
+    def cat(self):
+        return CAT["objetos"][self.tipo]
+
+    def tamanho(self):
+        c = self.cat
+        return (c["d"], c["w"]) if self.rot % 2 else (c["w"], c["d"])
+
+    def quadrados(self):
+        w, d = self.tamanho()
+        return [(self.x + i, self.z + j) for i in range(w) for j in range(d)]
+
+    def centro(self):
+        w, d = self.tamanho()
+        return self.x + w / 2, self.z + d / 2
+
+    def ponto(self, vaga):
+        """Posição no mundo de um lugar de sentar/deitar."""
+        ax, ay, az = self.cat["vagas"][vaga]
+        a = self.rot * math.pi / 2
+        cx, cz = self.centro()
+        return (cx + ax * math.cos(a) + az * math.sin(a), ay,
+                cz - ax * math.sin(a) + az * math.cos(a))
+
+    def publico(self):
+        return [self.id, self.tipo, self.x, self.z, self.rot, self.lote, self.cor, self.est.get("f", "")]
+
+
+class Morador:
+    def __init__(self, id, nome, ap, tracos, npc=False):
+        self.id, self.nome, self.ap, self.tracos, self.npc = id, nome, ap, tracos, npc
+        self.chave = None
+        self.casa = None
+        self.bolso = 0.0
+        self.x = self.z = 0.0
+        self.y = 0.0
+        self.rot = 0.0
+        self.nec = {n: 80.0 for n in NECS}
+        self.hab = {h: 0.0 for h in HABS}
+        self.planos = []
+        self.dia_planos = -1
+        self.autonomia = True
+        # estado passageiro
+        self.pose = "parado"
+        self.icone = ""
+        self.fila = []
+        self.rota = []
+        self.ocioso = 0.0
+        self.ouvindo = 0.0
+        self.online = npc
+        self.carro = None                     # (id do carro, assento)
+        self.trab = None                      # {"c", "n", "r", "p", "ritmo", "auto", "dia", "min", "aviso"}
+        self.hist = {}                        # carreira -> nível já alcançado
+
+    def quadrado(self):
+        return int(self.x), int(self.z)
+
+    def publico(self):
+        return {"id": self.id, "nome": self.nome, "ap": self.ap, "npc": self.npc, "casa": self.casa}
+
+    def humor(self):
+        v = list(self.nec.values())
+        return 0.6 * sum(v) / len(v) + 0.4 * min(v)
+
+
+def contorno(f, x, z, rot, folga=0.12):
+    """Pontos de teste em volta e no meio do carro."""
+    s, c = math.sin(rot), math.cos(rot)
+    m, n = f["larg"] / 2 - folga, f["comp"] / 2 - folga
+    return [(x + a * m * c + b * n * s, z - a * m * s + b * n * c)
+            for a in (-1, 0, 1) for b in (-1, -0.5, 0, 0.5, 1)]
+
+
+class Carro:
+    def __init__(self, id, modelo, cor, lote, tanque=100.0):
+        self.id, self.modelo, self.cor, self.lote, self.tanque = id, modelo, cor, lote, tanque
+        self.x = self.z = -99.0
+        self.rot = self.vel = 0.0
+        self.gente = {}                       # assento -> id do morador; 0 dirige
+        self.trilho = None                    # trajeto do piloto automático
+        self.meta = None                      # vaga reservada
+        self.solto = 0.0                      # minutos largado fora de uma vaga
+        self.visto = 0.0
+        self.folga = 2.0
+
+    @property
+    def cat(self):
+        return CAT["carros"][self.modelo]
+
+    def quadrados(self):
+        return {(math.floor(a), math.floor(b)) for a, b in contorno(self.cat["forma"], self.x, self.z, self.rot)}
+
+    def assento(self, i):
+        """Posição no mundo de cada lugar; a mesma conta está em carros.js."""
+        f = self.cat["forma"]
+        lx, lz = (-0.36 if i % 2 else 0.36), f["cabine"][1] * f["comp"] / 2 - 0.78 - (i // 2) * 0.8
+        s, c = math.sin(self.rot), math.cos(self.rot)
+        return self.x + lx * c + lz * s, self.z - lx * s + lz * c
+
+    def publico(self):
+        return {"id": self.id, "modelo": self.modelo, "cor": self.cor, "lote": self.lote,
+                "x": round(self.x, 2), "z": round(self.z, 2), "rot": round(self.rot, 3), "vel": round(self.vel, 1)}
+
+
+CAMPOS = ("id", "nome", "ap", "tracos", "npc", "chave", "casa", "bolso", "x", "z", "nec", "hab",
+          "planos", "dia_planos", "autonomia", "trab", "hist")
+
+
+class Mundo:
+    def __init__(self, arquivo=None):
+        self.arquivo = Path(arquivo) if arquivo else None
+        self.minuto = 8 * 60.0                # minutos de jogo desde o dia 0
+        self.prox = 1
+        self.lotes, self.objetos, self.moradores = {}, {}, {}
+        self.rel = {}
+        self.carros = {}
+        self.sujo_lotes, self.novos_obj, self.fora_obj = set(), set(), set()
+        self.novos_carros, self.fora_carros = set(), set()
+        self.guardado = {"objetos": [], "pisos": [], "carros": []}   # coisas de mods desligados
+        self.bloq_carro = {}
+        if self.arquivo and self.arquivo.exists():
+            self._ler()
+        else:
+            from .cidade import fundar
+            fundar(self)
+        self.refazer()
+        self.estacionar_todos()
+
+    def novo_id(self):
+        self.prox += 1
+        return self.prox
+
+    # ---------- grade ----------
+    def refazer(self):
+        """Recalcula o que bloqueia a passagem."""
+        self.bloq = {}
+        for o in self.objetos.values():
+            if not o.cat.get("passa"):
+                for q in o.quadrados():
+                    self.bloq[q] = o.id
+        self.muros = {a: v[0] for l in self.lotes.values() for a, v in l.paredes.items()}
+
+    def livre(self, x, z):
+        return 0 <= x < LARG and 0 <= z < PROF and (x, z) not in self.bloq \
+            and (x, z) not in self.bloq_carro
+
+    def passa(self, x, z, dx, dz):
+        return self.muros.get(aresta(x, z, dx, dz)) in (None, PORTA)
+
+    def rota(self, inicio, destinos):
+        return buscar(inicio, destinos, self.livre, self.passa)
+
+    def quadrados_uso(self, o):
+        """Quadrados de onde se usa o objeto: primeiro a frente, depois os lados."""
+        qs = o.quadrados()
+        dentro = set(qs)
+        fx, fz = ((0, 1), (1, 0), (0, -1), (-1, 0))[o.rot]
+        frente, lados = set(), set()
+        for x, z in qs:
+            for dx, dz in ORTO:
+                v = (x + dx, z + dz)
+                if v in dentro or not self.livre(*v) or not self.passa(x, z, dx, dz):
+                    continue
+                (frente if (dx, dz) == (fx, fz) else lados).add(v)
+        return frente, lados
+
+    def lote_em(self, x, z):
+        for l in self.lotes.values():
+            if l.contem(x, z):
+                return l
+        return None
+
+    # ---------- carros ----------
+    def vagas(self, l):
+        """Lugares de estacionar de um lote: (x, z, rot), com a frente do carro virada para dentro."""
+        r = []
+        if l.lugar in COM_BAIAS:
+            r += [(l.x + i, l.z + 14 if l.norte else l.z + 2) for i in (1, 3, 5)]
+        r += [(l.x + 15, l.z + z if l.norte else l.z + LOTE_P - z) for z in (13.8, 9.4)]
+        return [(float(x), float(z), math.pi if l.norte else 0.0) for x, z in r]
+
+    def vaga_livre(self, l, menos=None):
+        ocup = [c for c in self.carros.values() if c.id != menos]
+        for v in self.vagas(l):
+            if not any(math.hypot(c.x - v[0], c.z - v[1]) < 2 or (c.meta and math.hypot(
+                    c.meta[0] - v[0], c.meta[1] - v[1]) < 1) for c in ocup):
+                return v
+        return None
+
+    def garagem(self, casa):
+        return [c for c in self.carros.values() if c.lote == casa]
+
+    def por_em_casa(self, c):
+        """Leva o carro vazio para a vaga da casa dele."""
+        l = self.lotes[c.lote]
+        v = self.vaga_livre(l, c.id) or self.vagas(l)[0]
+        c.x, c.z, c.rot = v
+        c.vel, c.trilho, c.meta, c.solto = 0.0, None, None, 0.0
+        self.bloquear_carros()
+
+    def estacionar_todos(self):
+        for c in self.carros.values():
+            c.x = c.z = -99.0
+        for c in self.carros.values():
+            self.por_em_casa(c)
+
+    def bloquear_carros(self):
+        self.bloq_carro = {q: c.id for c in self.carros.values() if not c.gente.get(0) for q in c.quadrados()}
+
+    def carro_passa(self, x, z):
+        """O quadrado aceita carro: rua, calçada, grama fora dos lotes e baias."""
+        if not (0 <= x < LARG and 0 <= z < PROF) or (x, z) in self.bloq:
+            return False
+        l = self.lote_em(x, z)
+        return l is None or l.baia(x, z)
+
+    def carro_cabe(self, c, x, z, rot):
+        return all(self.carro_passa(math.floor(a), math.floor(b)) for a, b in contorno(c.cat["forma"], x, z, rot))
+
+    # ---------- dinheiro ----------
+    def saldo(self, m):
+        return self.lotes[m.casa].dinheiro if m.casa is not None else m.bolso
+
+    def mexer(self, m, v):
+        if v < 0 and self.saldo(m) + v < 0:
+            raise Erro("Faltam pitangas para isso.")
+        if m.casa is not None:
+            self.lotes[m.casa].dinheiro += v
+        else:
+            m.bolso += v
+
+    # ---------- relações ----------
+    def relacao(self, a, b):
+        return self.rel.get((min(a, b), max(a, b)), 0.0)
+
+    def mudar_relacao(self, a, b, v):
+        k = (min(a, b), max(a, b))
+        self.rel[k] = max(-100.0, min(100.0, self.rel.get(k, 0.0) + v))
+
+    # ---------- moradores ----------
+    @staticmethod
+    def conferir_aparencia(bruto):
+        bruto = bruto if isinstance(bruto, dict) else {}
+        ap = {"cabelo": inteiro(bruto.get("cabelo", 0), 0, 7), "corpo": inteiro(bruto.get("corpo", 1), 0, 2),
+              "roupa": inteiro(bruto.get("roupa", 0), 0, 5), "acess": inteiro(bruto.get("acess", 0), 0, 3), "base": inteiro(bruto.get("base", 0), 0, 1)}
+        for c in ("pele", "corcabelo", "corroupa", "corbaixo"):
+            v = bruto.get(c)
+            if not isinstance(v, str) or not CORES_APARENCIA.match(v):
+                raise Erro("Aparência inválida.")
+            ap[c] = v
+        return ap
+
+    def criar_morador(self, dados):
+        if not isinstance(dados, dict):
+            raise Erro("Dados inválidos.")
+        nome = limpar_texto(dados.get("nome"), 24)
+        if len(nome) < 2:
+            raise Erro("Escolha um nome com pelo menos 2 letras.")
+        if any(m.nome.casefold() == nome.casefold() for m in self.moradores.values()):
+            raise Erro("Já existe alguém com esse nome na cidade.")
+        ap = self.conferir_aparencia(dados.get("ap"))
+        tr = dados.get("tracos")
+        if not isinstance(tr, list) or len(tr) != 2 or not all(isinstance(t, str) for t in tr) \
+                or len(set(tr)) != 2 or any(t not in CAT["tracos"] for t in tr):
+            raise Erro("Escolha dois jeitos de ser.")
+        m = Morador(self.novo_id(), nome, ap, tr)
+        token = secrets.token_urlsafe(24)
+        m.chave = resumo(token)
+        m.bolso = 150.0
+        vago = next((l for l in self.lotes.values() if l.tipo == "casa" and not self.gente(l.id)), None)
+        if vago:
+            m.bolso = 0.0
+            m.casa = vago.id
+            vago.dinheiro = 600.0
+            vago.nome = f"Casa de {nome}"
+            self.sujo_lotes.add(vago.id)
+        self.moradores[m.id] = m
+        self.por_na_calcada(m)
+        m.x += len(self.moradores) % 3 - 1
+        return m, token
+
+    def por_na_calcada(self, m):
+        l = self.lotes.get(m.casa)
+        l = l or next(p for p in self.lotes.values() if p.lugar == "praca")
+        x, z = l.x + LOTE_L // 2, l.z + 17 if l.norte else l.z - 2
+        m.x, m.z, m.y = x + 0.5, z + 0.5, 0.0
+
+    def gente(self, lote):
+        return [m for m in self.moradores.values() if m.casa == lote]
+
+    def por_token(self, token):
+        if not isinstance(token, str) or not token:
+            return None
+        r = resumo(token)
+        return next((m for m in self.moradores.values() if m.chave and secrets.compare_digest(m.chave, r)), None)
+
+    # ---------- construção ----------
+    def _meu_lote(self, m):
+        if m.casa is None:
+            raise Erro("Você ainda não tem casa para reformar.")
+        return self.lotes[m.casa]
+
+    def _conferir_lugar(self, lote, o, ignorar=None):
+        qs = o.quadrados()
+        if not all(lote.contem(*q) for q in qs):
+            raise Erro("Não cabe no seu lote.")
+        if o.cat.get("passa"):
+            for outro in self.objetos.values():
+                if outro.id != ignorar and outro.cat.get("passa") and set(outro.quadrados()) & set(qs):
+                    raise Erro("Já tem algo nesse lugar.")
+            return
+        if any(self.bloq.get(q) not in (None, ignorar) for q in qs):
+            raise Erro("Já tem algo nesse lugar.")
+        dentro = set(qs)
+        for x, z in qs:
+            for dx, dz in ORTO:
+                if (x + dx, z + dz) in dentro and aresta(x, z, dx, dz) in self.muros:
+                    raise Erro("Tem uma parede no meio.")
+        if any(p.online and p.quadrado() in dentro for p in self.moradores.values()):
+            raise Erro("Tem alguém parado aí.")
+
+    def _meu_objeto(self, m, id):
+        o = self.objetos.get(id) if isinstance(id, int) else None
+        if not o or o.lote != self._meu_lote(m).id:
+            raise Erro("Esse objeto não é da sua casa.")
+        if o.uso:
+            raise Erro("Alguém está usando isso agora.")
+        return o
+
+    def construir(self, m, p):
+        lote = self._meu_lote(m)
+        op = p.get("op")
+        if op in ("comprar", "mover"):
+            x, z, rot = inteiro(p.get("x"), 0, LARG), inteiro(p.get("z"), 0, PROF), inteiro(p.get("rot"), 0, 3)
+            if op == "comprar":
+                c = CAT["objetos"].get(p.get("tipo")) if isinstance(p.get("tipo"), str) else None
+                if not c or c.get("publico"):
+                    raise Erro("Isso não está à venda.")
+                o = Objeto(0, p["tipo"], x, z, rot, lote.id, inteiro(p.get("cor", 0), 0, 5))
+                self._conferir_lugar(lote, o)
+                self.mexer(m, -c["preco"])
+                o.id = self.novo_id()
+                self.objetos[o.id] = o
+            else:
+                o = self._meu_objeto(m, p.get("id"))
+                teste = Objeto(0, o.tipo, x, z, rot, lote.id)
+                self._conferir_lugar(lote, teste, o.id)
+                o.x, o.z, o.rot = x, z, rot
+            self.novos_obj.add(o.id)
+        elif op == "vender":
+            o = self._meu_objeto(m, p.get("id"))
+            del self.objetos[o.id]
+            self.novos_obj.discard(o.id)
+            self.fora_obj.add(o.id)
+            self.mexer(m, round(o.cat["preco"] * 0.7))
+        elif op == "paredes":
+            self._paredes(m, lote, p)
+        elif op == "pisos":
+            self._pisos(m, lote, p)
+        else:
+            raise Erro("Pedido inválido.")
+        self.refazer()
+
+    def _paredes(self, m, lote, p):
+        tipo = inteiro(p.get("tipo"), 0, 4)   # 0 derruba, 4 só pinta
+        cor = inteiro(p.get("cor", 0), 0, len(CAT["tintas"]) - 1)
+        lista = p.get("lista")
+        if not isinstance(lista, list) or not 1 <= len(lista) <= 64:
+            raise Erro("Pedido inválido.")
+        nova, custo = {}, 0
+        pr = CAT["precos"]
+        for a in lista:
+            if not isinstance(a, list) or len(a) != 3 or a[0] not in ("h", "v"):
+                raise Erro("Pedido inválido.")
+            a = (a[0], inteiro(a[1], 0, LARG), inteiro(a[2], 0, PROF))
+            if not lote.contem_aresta(*a):
+                raise Erro("Fora do seu lote.")
+            atual = lote.paredes.get(a)
+            if tipo == 0:
+                if atual:
+                    nova[a] = None
+            elif tipo == 4:
+                if atual and atual[1] != cor:
+                    nova[a] = [atual[0], cor]
+                    custo += pr["pintura"]
+            elif not atual or atual[0] != tipo:
+                o, x, z = a
+                q1, q2 = (x, z), ((x - 1, z) if o == "v" else (x, z - 1))
+                if self.bloq.get(q1) is not None and self.bloq.get(q1) == self.bloq.get(q2):
+                    raise Erro("Tem um móvel no caminho da parede.")
+                nova[a] = [tipo, atual[1] if atual else cor]
+                custo += (pr["parede"], pr["porta"], pr["janela"])[tipo - 1]
+        self.mexer(m, -custo)
+        for a, v in nova.items():
+            if v is None:
+                lote.paredes.pop(a)
+            else:
+                lote.paredes[a] = v
+        self.sujo_lotes.add(lote.id)
+
+    def _pisos(self, m, lote, p):
+        tipo, lista = p.get("tipo"), p.get("lista")
+        if tipo is not None and (not isinstance(tipo, str) or tipo not in CAT["pisos"]):
+            raise Erro("Piso inválido.")
+        if not isinstance(lista, list) or not 1 <= len(lista) <= LOTE_L * LOTE_P:
+            raise Erro("Pedido inválido.")
+        qs = set()
+        for q in lista:
+            if not isinstance(q, list) or len(q) != 2:
+                raise Erro("Pedido inválido.")
+            q = (inteiro(q[0], 0, LARG), inteiro(q[1], 0, PROF))
+            if not lote.contem(*q):
+                raise Erro("Fora do seu lote.")
+            if lote.pisos.get(q) != tipo:
+                qs.add(q)
+        if tipo:
+            self.mexer(m, -CAT["precos"]["piso"] * len(qs))
+        for q in qs:
+            if tipo:
+                lote.pisos[q] = tipo
+            else:
+                lote.pisos.pop(q, None)
+        self.sujo_lotes.add(lote.id)
+
+    # ---------- retratos do estado ----------
+    def lote_publico(self, l):
+        return {"id": l.id, "x": l.x, "z": l.z, "tipo": l.tipo, "nome": l.nome, "aberta": l.aberta, "norte": l.norte, "lugar": l.lugar,
+                "baias": l.lugar in COM_BAIAS,
+                "vago": l.tipo == "casa" and not self.gente(l.id),
+                "paredes": [[*k, *v] for k, v in l.paredes.items()],
+                "pisos": [[*k, v] for k, v in l.pisos.items()]}
+
+    def gravar(self):
+        if not self.arquivo:
+            return
+        d = {"versao": VERSAO, "minuto": self.minuto, "prox": self.prox,
+             "lotes": [{**self.lote_publico(l), "dinheiro": l.dinheiro} for l in self.lotes.values()],
+             "objetos": [[o.id, o.tipo, o.x, o.z, o.rot, o.lote, o.cor, o.est] for o in self.objetos.values()],
+             "moradores": [{c: getattr(m, c) for c in CAMPOS} for m in self.moradores.values()],
+             "carros": [[c.id, c.modelo, c.cor, c.lote, round(c.tanque, 1)] for c in self.carros.values()],
+             "guardado": self.guardado, "rel": [[*k, v] for k, v in self.rel.items()]}
+        self.arquivo.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.arquivo.with_suffix(".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self.arquivo)
+
+    def _ler(self):
+        d = json.loads(self.arquivo.read_text(encoding="utf-8"))
+        velha = d.get("versao")
+        if velha not in (1, VERSAO):
+            raise SystemExit(f"{self.arquivo} é de outra versão do jogo; não vou sobrescrever.")
+        if velha == 1:
+            copia = self.arquivo.with_suffix(".v1.json")
+            if not copia.exists():
+                copia.write_bytes(self.arquivo.read_bytes())
+        dx = 8 if velha == 1 else 0           # a cidade cresceu e ganhou uma avenida a oeste
+        self.minuto, self.prox = d["minuto"], d["prox"]
+        g = d.get("guardado", {})
+        for l in d["lotes"]:
+            n = Lote(l["id"], l["x"] + dx, l["z"], l["tipo"], l["nome"], l["norte"])
+            n.dinheiro, n.aberta, n.lugar = l["dinheiro"], l["aberta"], l.get("lugar", "")
+            tintas = len(CAT["tintas"])
+            n.paredes = {(o, x + dx, z): [t, c if c < tintas else 0] for o, x, z, t, c in l["paredes"]}
+            for x, z, t in l["pisos"]:
+                if t in CAT["pisos"]:
+                    n.pisos[x + dx, z] = t
+                else:
+                    self.guardado["pisos"].append([n.id, x, z, t])
+            self.lotes[n.id] = n
+        for lid, x, z, t in g.get("pisos", []):
+            if t in CAT["pisos"] and lid in self.lotes:
+                self.lotes[lid].pisos.setdefault((x, z), t)
+            else:
+                self.guardado["pisos"].append([lid, x, z, t])
+        for o in d["objetos"]:
+            if velha == 1 and o[5] == -1:     # bosque e postes são refeitos com a cidade nova
+                continue
+            o[2] += dx
+            if o[1] in CAT["objetos"]:
+                self.objetos[o[0]] = Objeto(*o)
+            else:
+                self.guardado["objetos"].append(o)
+        ocupado = {q for o in self.objetos.values() for q in o.quadrados()}
+        for o in g.get("objetos", []):        # móveis de mods que voltaram
+            n = Objeto(*o) if o[1] in CAT["objetos"] else None
+            if n and not ocupado & set(n.quadrados()):
+                self.objetos[n.id] = n
+                ocupado |= set(n.quadrados())
+            else:
+                self.guardado["objetos"].append(o)
+        for r in d["moradores"]:
+            m = Morador(r["id"], r["nome"], r["ap"], r["tracos"], r["npc"])
+            for c in CAMPOS:
+                if c in ("nec", "hab"):       # habilidades novas começam do zero
+                    getattr(m, c).update(r[c])
+                elif c in r:
+                    setattr(m, c, r[c])
+            m.x += dx
+            m.planos = [p for p in m.planos if p["acao"] in CAT["acoes"] or p["acao"] in CAT["sociais"]]
+            self.moradores[m.id] = m
+        self.rel = {(a, b): v for a, b, v in d["rel"]}
+        for c in d.get("carros", []) + g.get("carros", []):
+            if c[1] in CAT["carros"]:
+                self.carros[c[0]] = Carro(*c)
+            else:
+                self.guardado["carros"].append(c)
+        if velha == 1:
+            from .cidade import ampliar
+            ampliar(self)

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenSim</title>
+<link rel="icon" href="icone.svg"><link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-estado" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-planos" viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 9h6M9 13h6M9 17h3"/></symbol>
+  <symbol id="i-pessoas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.6 2.7-5.5 6-5.500s6 1.9 6 5.500M15.5 5.200a3.2 3.2 0 0 1 0 5.700M17.5 14c2.2.700 3.5 2.4 3.5 5"/></symbol>
+  <symbol id="i-saberes" viewBox="0 0 24 24"><path d="M12 6.500C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.500V5C17 4.5 14 5 12 6.500zM12 6.500v13"/></symbol>
+  <symbol id="i-trabalho" viewBox="0 0 24 24"><path d="M3.5 8h17v11h-17zM9 8V5h6v3M3.5 13h17M12 12v2.5"/></symbol>
+  <symbol id="i-carros" viewBox="0 0 24 24"><path d="M3 16v-3.500l2-.8L7 7h8.500l3 4.5 2.5 1V16h-2M15 16H9M5 16H3"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/></symbol>
+  <symbol id="i-mapa" viewBox="0 0 24 24"><path d="M3.5 6 9 4l6 2 5.5-2v14L15 20l-6-2-5.5 2zM9 4v14M15 6v14"/></symbol>
+  <symbol id="i-alvo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></symbol>
+  <symbol id="i-musica" viewBox="0 0 24 24"><path d="M9 17.500V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></symbol>
+  <symbol id="i-paredes" viewBox="0 0 24 24"><path d="M4 20V10l8-6 8 6v10zM4 14h16M10 20v-6M14 14v-4"/></symbol>
+  <symbol id="i-ajuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.500a2.4 2.4 0 1 1 3.5 2.200c-.8.4-1.2.9-1.2 1.800M12 16.500v.1"/></symbol>
+  <symbol id="i-obra" viewBox="0 0 24 24"><path d="M4 5h12v5H4zM16 7h3.500v5H11v3M9.5 15h3v5.500h-3z"/></symbol>
+</defs></svg>
+<canvas id="tela" tabindex="0" aria-label="Vista da cidade"></canvas>
+<div id="etiquetas" aria-hidden="true"></div>
+
+<section id="entrada" hidden>
+  <form id="ficha">
+    <h1>OpenSim</h1>
+    <p>Uma cidade para viver do seu jeito, dividida com gente de verdade. Quem vai morar nela?</p>
+    <label class="campo">Nome<input id="f-nome" maxlength="24" autocomplete="off" required></label>
+    <div id="f-opcoes"></div>
+    <fieldset><legend>Jeito de ser (escolha dois)</legend><div id="f-tracos" class="fichas"></div></fieldset>
+    <p id="f-erro" role="alert"></p>
+    <div class="linha"><button type="button" id="f-sortear" class="leve">Sortear</button><button id="f-ir">Mudar para a cidade</button></div>
+  </form>
+</section>
+
+<div id="jogo" hidden>
+  <header id="topo">
+    <div id="relogio"><canvas id="arco" width="112" height="56" aria-hidden="true"></canvas><div><b id="hora"></b><span id="dia"></span></div></div>
+    <div id="dinheiro"><i></i><b id="saldo"></b></div>
+    <nav>
+      <button id="b-mapa" class="leve" title="Tecla M"><svg><use href="#i-mapa"/></svg>Mapa</button>
+      <button id="b-seguir" class="leve so-icone" title="Voltar ao meu personagem (F)" aria-label="Voltar ao meu personagem"><svg><use href="#i-alvo"/></svg></button>
+      <button id="b-paredes" class="leve"><svg><use href="#i-paredes"/></svg><span></span></button>
+      <button id="b-som" class="leve so-icone" aria-pressed="false" title="Música" aria-label="Música"><svg><use href="#i-musica"/></svg></button>
+      <button id="b-ajuda" class="leve so-icone" title="Ajuda" aria-label="Ajuda"><svg><use href="#i-ajuda"/></svg></button>
+      <button id="b-obra"><svg><use href="#i-obra"/></svg><span>Reformar</span></button>
+    </nav>
+  </header>
+  <aside id="caderneta">
+    <div id="quem"><img id="retrato" alt=""><div><b id="nome"></b><span id="humor"></span></div></div>
+    <div role="tablist" id="abas"></div>
+    <div id="pagina"></div>
+  </aside>
+  <div id="fila" aria-label="Fila de tarefas"></div>
+  <section id="volante" hidden aria-label="Painel do carro">
+    <div class="vel"><b id="v-num">0</b><span>km/h</span></div>
+    <div class="meio"><span id="v-nome"></span><div class="barra" title="Combustível"><i id="v-tanque"></i></div><small id="v-dica"></small></div>
+    <button id="v-abastecer" class="leve">Abastecer</button><button id="v-buzina" class="leve" title="Tecla H">Buzinar</button><button id="v-sair" title="Tecla X">Sair do carro</button>
+  </section>
+  <section id="chat"><div id="falas" aria-live="polite"></div><form id="f-chat"><input id="c-texto" maxlength="200" placeholder="Falar com a cidade (Enter)" autocomplete="off"></form></section>
+  <section id="obra" hidden><div id="o-abas"></div><div id="o-itens"></div><p id="o-dica"></p></section>
+</div>
+<div id="menu" role="menu" hidden></div>
+<div id="avisos" role="status"></div>
+<div id="convite" role="alertdialog" hidden><p></p><div class="linha"><button class="leve" data-s="0">Agora não</button><button data-s="1">Aceitar</button></div></div>
+<dialog id="ajuda">
+  <h2>Como jogar</h2>
+  <dl>
+    <dt>Clique</dt><dd>em um objeto, pessoa, carro ou no chão para escolher o que fazer</dd>
+    <dt>Arrastar</dt><dd>move a vista. Com o botão direito, gira</dd>
+    <dt>Roda do mouse</dt><dd>aproxima e afasta</dd>
+    <dt>W A S D, Q E</dt><dd>movem e giram a vista. Dentro do carro, W A S D dirigem</dd>
+    <dt>Espaço, H, X</dt><dd>no carro: frear, buzinar e sair</dd>
+    <dt>F, M</dt><dd>volta para o seu personagem, abre o mapa</dd>
+    <dt>R, C, Esc</dt><dd>na reforma: gira o móvel, troca a cor, larga a ferramenta</dd>
+  </dl>
+  <p>Arrume um emprego na aba Trabalho: seu personagem vai sozinho no horário do turno, e reconhecimento mais habilidade dão promoção. Com dinheiro, compre um carro na aba Carros. Em viagens longas ele é usado sozinho, ou você dirige. Um segundo aqui é um minuto na cidade, igual para todos.</p>
+  <p id="mods-aqui" class="vazio"></p>
+  <div class="linha"><button class="leve" id="b-destravar">Fiquei preso</button><button class="leve" id="b-casa"></button><button class="leve" id="b-auto"></button><button id="b-fechar">Voltar ao jogo</button></div>
+</dialog>
+<dialog id="mapa"><div class="cab"><h2>Mapa da cidade</h2><button class="leve" data-fecha>Fechar</button></div><canvas id="m-tela" width="1200" height="750"></canvas><p class="vazio">Clique em um lugar para ir até lá. Se o carro estiver por perto, você vai de carro.</p></dialog>
+<dialog id="loja"><div class="cab"><h2 id="l-titulo"></h2><button class="leve" data-fecha>Fechar</button></div><p id="l-texto" class="vazio"></p><div id="l-itens"></div></dialog>
+<div id="caiu" hidden><p></p></div>
+<script type="module" src="js/principal.js"></script>
+</body>
+</html>
