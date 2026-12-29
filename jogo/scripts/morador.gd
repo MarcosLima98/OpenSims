@@ -18,6 +18,7 @@ var andar := 0                 # em que andar está; 0 é o térreo
 const ANDA := 0.87              # metros por segundo que o clipe Walk percorre em um adulto
 const CHEGA := {"🥘": 0.48, "🥪": 0.35}      # quanto chega perto do móvel para a mão alcançar
 const CORPO_TODO := ["dancar", "agachar", "treinar"]      # clipes que já mexem pernas e tronco
+const FAZ := {"🧹": "varre", "💧": "rega", "☕": "cafe"}      # em pé, sem móvel, com a ferramenta na mão
 const COME := ["🥪", "🍛", "🍉", "🌽"]
 static var relogio := -1.0       # relógio dos ensaios gravados; no jogo vale o do computador
 static func agora() -> float: return relogio if relogio >= 0 else Time.get_ticks_msec() / 1000.0
@@ -90,14 +91,15 @@ func _prender(osso: String, n: Node3D, t: Transform3D) -> Node3D:
 	var b = BoneAttachment3D.new(); b.bone_name = osso; esq.add_child(b); b.add_child(n); n.transform = esq.get_bone_global_rest(esq.find_bone(osso)).affine_inverse() * t; return n
 
 func _na_mao(p: String) -> void:
-	if p == "usar": p = "cozinhar" if vida.gesto == "cozinha" else "comer" if vida.gesto == "come" or vida.gesto == "abre_geladeira" and vida.gesto_t > 1.5 else ""
-	if vida: vida.maos_livres = not p in ["tocar", "ler", "pescar", "martelar", "cozinhar", "comer"]
-	for k in objetos_mao: objetos_mao[k].visible = k == p
+	if p == "usar": p = "cozinhar" if vida.gesto == "cozinha" else vida.gesto if vida.gesto in FAZ.values() else "comer" if vida.gesto == "come" or vida.gesto == "abre_geladeira" and vida.gesto_t > 1.5 else ""
+	if vida: vida.maos_livres = not p in ["tocar", "ler", "pescar", "martelar", "cozinhar", "comer", "varre", "rega", "cafe"]
+	if vida: vida.depois = _ferramenta.bind(p) if p in FAZ.values() else Callable(); if p == "": vida.punhos[1] = Vector3.ZERO
+	for k in objetos_mao: objetos_mao[k].visible = k == p or k == "agua" and p == "rega" and objetos_mao.agua.visible
 	if p == "cozinhar" and objetos_mao.has("panela"): objetos_mao.panela.visible = true; objetos_mao.panela.global_transform = Transform3D(Basis(Vector3.UP, rpara), Vector3(para.x + sin(rpara) * 0.9, vida.chao + 0.905, para.z + cos(rpara) * 0.9))
 	if p == "cozinhar" and objetos_mao.has(p):           # a ponta da colher vai para a panela e, na hora de provar, para a boca
 		var c: Node3D = objetos_mao[p]; var prova: float = smoothstep(5.5, 6.1, vida.gesto_t) * (1.0 - smoothstep(7.1, 7.8, vida.gesto_t)); var y: Vector3 = (objetos_mao.panela.global_position + Vector3(0, 0.03, 0)).lerp(olhos() + global_basis * Vector3(0, -0.1, 0.06), prova) - c.global_position
 		y = y.normalized(); var x: Vector3 = y.cross(global_basis.z).normalized(); c.global_basis = Basis(x, y, x.cross(y))
-	if not p in ["tocar", "ler", "pescar", "martelar", "cozinhar", "comer"] or objetos_mao.has(p): return
+	if not p in ["tocar", "ler", "pescar", "martelar", "cozinhar", "comer", "varre", "rega", "cafe"] or objetos_mao.has(p): return
 	var n: Node3D
 	match p:
 		"tocar": n = Objetos._desenhar((Objetos.pecas.violao as Array).slice(-5).map(func(o): return o.merged({"t": null}, true)), Color.WHITE); n.transform = Transform3D(Basis(Vector3(-0.35, 0.94, 0), Vector3(0, 0, 1), Vector3(-0.94, -0.35, 0)), Vector3(-0.12, 0.98, 0.2))
@@ -113,7 +115,52 @@ func _na_mao(p: String) -> void:
 		"comer":
 			var m = Malha.new(); m.caixa("cor:d9a35e", Vector3(0, 0.016, 0), Vector3(0.1, 0.022, 0.095), 0.01); m.caixa("folha:7db356", Vector3(0, 0.001, 0), Vector3(0.108, 0.007, 0.102), 0.003); m.caixa("cor:c43d34", Vector3(0, -0.006, 0), Vector3(0.098, 0.008, 0.092), 0.003); m.caixa("cor:d9a35e", Vector3(0, -0.021, 0), Vector3(0.1, 0.022, 0.095), 0.01); _segurar(p, m.no("sanduiche"), Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(-0.045, 0.12, 0.03))); return
 		"martelar": var m = Malha.new(); m.caixa("carvalho", Vector3(0, 0, 0.09), Vector3(0.026, 0.026, 0.3), 0.01); m.caixa("aco", Vector3(0, 0.02, 0.23), Vector3(0.035, 0.11, 0.035), 0.008); n = m.no("martelo"); var b = BoneAttachment3D.new(); b.bone_name = "hand_r"; esq.add_child(b); b.add_child(n); n.position = Vector3(0, 0.08, 0.02); objetos_mao[p] = n; return
+		"varre":                                          # a origem fica no chão, na ponta das cerdas
+			var m = Malha.new(); m.tubo("carvalho", [Vector3(0, 0.2, 0), Vector3(0, 1.42, 0)], 0.012, 10); m.caixa("cor:b9553a", Vector3(0, 0.19, 0), Vector3(0.3, 0.05, 0.05), 0.012); m.caixa("cor:a87f3c", Vector3(0, 0.085, 0), Vector3(0.32, 0.17, 0.055), 0.01); n = m.no("vassoura"); n.top_level = true
+		"rega":                                           # a origem fica na alça, onde a mão segura
+			var m = Malha.new(); m.torno("cor:3f7467", [Vector2(0, -0.27), Vector2(0.085, -0.27), Vector2(0.09, -0.26), Vector2(0.08, -0.09), Vector2(0.06, -0.08), Vector2(0, -0.08)], Transform3D.IDENTITY, 24)
+			m.tubo("cor:3f7467", [Vector3(0, -0.23, 0.075), Vector3(0, -0.15, 0.2), Vector3(0, -0.06, 0.29)], 0.013, 10); m.torno("cor:3f7467", [Vector2(0, 0), Vector2(0.014, 0), Vector2(0.036, 0.035), Vector2(0, 0.04)], Transform3D(Basis(Vector3.RIGHT, 0.75), Vector3(0, -0.065, 0.285)), 16)
+			m.tubo("cor:3f7467", [Vector3(0, -0.09, 0.07), Vector3(0, -0.01, 0.055), Vector3(0, 0, 0), Vector3(0, -0.02, -0.06), Vector3(0, -0.14, -0.085)], 0.009, 8); n = m.no("regador"); n.top_level = true
+			var a = Malha.new(); for i in 7: var x := (i - 3) * 0.011; a.tubo("vidro", [Vector3(x, 0, 0), Vector3(x * 1.6, -0.1, 0.07), Vector3(x * 2.4, -0.32, 0.12), Vector3(x * 3.0, -0.62, 0.15)], 0.0022, 5)
+			var agua: Node3D = a.no("agua"); corpo.add_child(agua); agua.top_level = true; objetos_mao["agua"] = agua
+		"cafe": var m = Malha.new(); m.torno("cor:f3ead8", [Vector2(0, -0.045), Vector2(0.028, -0.045), Vector2(0.037, 0.0), Vector2(0.039, 0.045), Vector2(0.035, 0.045), Vector2(0.032, 0.0), Vector2(0, -0.036)], Transform3D.IDENTITY, 24); m.torno("cor:4a2b1b", [Vector2(0, 0.03), Vector2(0.034, 0.03), Vector2(0, 0.031)], Transform3D.IDENTITY, 20); n = m.no("xicara"); n.top_level = true
 	corpo.add_child(n); objetos_mao[p] = n
+
+## O cabo manda e as duas mãos vão atrás: assim nenhuma solta dele. Vai arrastando no chão e volta no ar.
+var cabo := Transform3D.IDENTITY; var pega_em := [Vector3.ZERO, Vector3.ZERO]
+func _varrer(dt: float) -> void:
+	var u := fmod(vida.gesto_t, 1.7) / 0.85; var ida := smoothstep(0.0, 1.0, u) if u < 1.0 else 1.0 - smoothstep(1.0, 2.0, u); var ar := sin(PI * (u - 1.0)) if u > 1.0 else 0.0
+	var eu := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(global_position.x, vida.chao, global_position.z)); var e := escala
+	var pe := eu * Vector3(lerpf(0.24, -0.18, ida) * e, 0.07 * ar, 0.56 * e); var alto := eu * Vector3(lerpf(0.02, -0.01, ida) * e, (1.14 + 0.03 * ar) * e, 0.32 * e)
+	var eixo := (alto - pe).normalized(); var x := eixo.cross(eu.basis.z).normalized(); cabo = Transform3D(Basis(x, eixo, x.cross(eixo)), pe)
+	vida.fecha_ombros = 0.22
+	for i in 2:
+		var s: float = Animador.LADOS[i]; var meta: Vector3 = alto - eixo * (0.22 * e if i == 0 else 0.0)
+		if vida.punhos[i] != Vector3.ZERO: pega_em[i] = (pega_em[i] as Vector3).lerp(eu.basis.inverse() * (vida.punhos[i] - vida.onde["hand_" + "lr"[i]]), 1.0 - exp(-dt * 12.0))      # do pulso ao meio da mão fechada
+		vida.alvos[i] = {"p": meta - eu.basis * (pega_em[i] as Vector3), "palma": eu.basis * Vector3(-s * 0.55, 0, -0.8), "rumo": eu.basis * Vector3(-s * 0.8, 0.1, 0.0), "polo": Vector3(0.8 * s, -0.8, -0.1), "dedos": Vector3(1.35, 1.4, 0.7), "firme": 9.0}
+
+## Leva a borda da xícara até a boca, onde ela estiver neste corpo.
+func _beber(dt: float) -> void:
+	var f := smoothstep(1.7, 2.6, vida.gesto_t) * (1.0 - smoothstep(3.6, 4.4, vida.gesto_t)); if f <= 0.0: pega_em[1] = Vector3.ZERO; return
+	var eu := Basis(Vector3.UP, rotation.y); if vida.punhos[1] != Vector3.ZERO: pega_em[1] = (pega_em[1] as Vector3).lerp(eu.inverse() * (vida.punhos[1] - vida.onde.hand_r), 1.0 - exp(-dt * 12.0))
+	var perto_boca: Vector3 = vida.boca + eu * Vector3(0, -0.03, 0.068); var embaixo := Vector3(global_position.x, vida.peito.origin.y + 0.03 * escala, global_position.z) + eu * Vector3(-0.1, 0, 0.23) * escala
+	vida.alvos[1] = {"p": embaixo.lerp(perto_boca, f) - eu * (pega_em[1] as Vector3), "palma": eu * Vector3(0.8, -0.1, -0.6), "polo": Vector3(-0.6, -1.0, 0.1), "dedos": Vector3(0.85, 0.95, 0.45), "firme": 5.0}
+
+## Vassoura, regador e xícara seguem as mãos a cada quadro, sem herdar o balanço do pulso.
+func _ferramenta(p: String) -> void:
+	if not p in FAZ.values() or not objetos_mao.has(p): return
+	if vida.solto or vida.punhos[1] == Vector3.ZERO: objetos_mao[p].visible = false; return
+	var n: Node3D = objetos_mao[p]; var d: Vector3 = vida.punhos[1]; var frente := Basis(Vector3.UP, rotation.y)
+	match p:
+		"varre":
+			# a ponta fica no chão e o cabo passa entre as duas mãos, onde elas chegaram de verdade
+			var pe := cabo.origin; var r := d - pe; var l: Vector3 = vida.punhos[0] - pe; var eixo := (r.normalized() + l.normalized()).normalized(); if eixo.angle_to(cabo.basis.y) > 0.12: eixo = cabo.basis.y.slerp(eixo, 0.12 / eixo.angle_to(cabo.basis.y))
+			var x := eixo.cross(frente.z).normalized(); n.global_transform = Transform3D(Basis(x, eixo, x.cross(eixo)), pe)
+		"rega":
+			var f := smoothstep(0.5, 1.2, vida.gesto_t) * (1.0 - smoothstep(4.3, 4.9, vida.gesto_t)); n.global_transform = Transform3D(frente * Basis(Vector3.RIGHT, 0.62 * f), d)
+			objetos_mao.agua.visible = f > 0.75; objetos_mao.agua.global_transform = Transform3D(frente, n.global_transform * Vector3(0, -0.04, 0.32))
+		"cafe":
+			var f := smoothstep(2.1, 2.8, vida.gesto_t) * (1.0 - smoothstep(3.5, 4.0, vida.gesto_t)); n.global_transform = Transform3D(frente * Basis(Vector3.RIGHT, -0.75 * f), d)
 
 func _segurar(p: String, n: Node3D, t: Transform3D) -> void: var b = BoneAttachment3D.new(); b.bone_name = "hand_r"; esq.add_child(b); b.add_child(n); n.transform = t; objetos_mao[p] = n
 
@@ -208,7 +255,7 @@ func _mover(dt: float, chao: Callable, ps: String) -> String:
 	var anda := v > (0.3 if atual == "Walk" else 0.45) and solta_t <= 0.0; vida.andando = move_toward(vida.andando, 1.0 if anda else 0.0, dt * 5.5)
 	if anda:
 		var base := ANDA * escala; var ritmo := clampf(v / (base * 1.42), 0.75, 2.1); vida.passada = clampf(v / (base * ritmo), 0.5, 1.6); tocar("Walk", 0.22); anim.speed_scale = ritmo; return "andar"
-	anim.speed_scale = 1.0; tocar("Idle" if pose in ["conversar", "parado", "andar"] or pose == "usar" and (icone in CHEGA or icone in COME) else POSES.get(pose, "Idle"), 0.3); return ps
+	anim.speed_scale = 1.0; tocar("Idle" if pose in ["conversar", "parado", "andar"] or pose == "usar" and (icone in CHEGA or icone in COME or icone in FAZ) else POSES.get(pose, "Idle"), 0.3); return ps
 
 ## Vai até a beira, senta, gira as pernas para cima e deita. Para levantar, o caminho contrário.
 func _na_cama(dt: float, p: Vector3, y: float) -> String:
@@ -334,6 +381,8 @@ func _agir(dt: float, chao: Callable, ps: String) -> void:
 			ouve = (vez == 2) == inicia; if not (icone + par.icone) in ["", "💬", "📜", "🫱"]: ouve = not inicia
 			if olha_t <= 0: olha_t = randf_range(0.5, 0.9) if vida.olhar == null or randf() < 0.8 else randf_range(1.5, 3.5); vida.olhar = par.olhos() if ouve or randf() < 0.8 else par.olhos() + Vector3(randf_range(-0.55, 0.55), randf_range(-0.4, 0.4), randf_range(-0.55, 0.55))
 			if vida.olhar != null and (vida.olhar as Vector3).distance_to(par.olhos()) < 0.4: vida.olhar = par.olhos()
+		elif olha_t <= 0:                                  # fala para uma roda: olha um de cada vez
+			olha_t = randf_range(1.2, 2.8); var l := presentes.values().filter(func(m): return m != self and m.visible and m.pose == "parado" and m.position.distance_to(position) < 3.6); if l: vida.olhar = l[randi() % l.size()].olhos()
 		falando = not ouve and not vida.rindo; vida.falando = falando
 		if par and par != falou_com: falou_com = par; if vida.livre() and icone in ["", "💬", "😄", "🌼", "📜"]: vida.fazer("acena"); espera_gesto = 1.4; olha_t = 1.5; vida.olhar = par.olhos()
 		# quem ouve reage no auge do gesto do outro, não por sorteio
@@ -344,6 +393,10 @@ func _agir(dt: float, chao: Callable, ps: String) -> void:
 			var l := Gestos.fala(icone if icone else par.icone if par else "", ouve); var g: String = l[randi() % l.size()]; if g == ultimo: g = l[randi() % l.size()]
 			ultimo = g; vida.fazer(g, randf_range(0.94, 1.08)); espera_gesto = Gestos.LISTA[g].dur + (randf_range(0.6, 1.8) if ouve else randf_range(0.0, 0.7 - vida.abre * 0.5))
 		return
+	elif pose == "usar" and icone in FAZ:
+		vida.olhar = null; if vida.gesto != FAZ[icone]: vida.fazer(FAZ[icone], randf_range(0.92, 1.06))
+		if vida.gesto == "varre": _varrer(dt)
+		if vida.gesto == "cafe": _beber(dt)
 	elif pose == "usar" and icone in CHEGA or pose == "usar" and icone in COME:
 		if feito < 3.4 and chega < CHEGA.get(icone, 0.0) * 0.8: return
 		var g := "cozinha" if icone == "🥘" else "abre_geladeira" if icone == "🥪" and feito < 3.4 else "come"
@@ -352,6 +405,10 @@ func _agir(dt: float, chao: Callable, ps: String) -> void:
 	# sem nada para fazer com as mãos: olha em volta, repara em quem passa e às vezes se mexe
 	if olha_t <= 0:
 		olha_t = randf_range(1.6, 5.0); vida.olhar = null; var r := randf()
+		var quem := _quem_fala() if pose == "parado" else null
+		if quem:                                           # na roda, quem ouve olha para quem fala e às vezes concorda ou ri
+			r = 1.0; olha_t = randf_range(1.0, 2.6); vida.olhar = quem.olhos(); espera_gesto = maxf(espera_gesto, 3.0)
+			if vida.livre() and randf() < 0.45: var l: Array = Gestos.fala(quem.icone, true); vida.fazer(l[randi() % l.size()], randf_range(0.92, 1.06)); espera_gesto = 4.0
 		if r < 0.45: for m: Morador in presentes.values(): if m != self and m.visible and m.position.distance_to(position) < 5.0 and randf() < 0.6: vida.olhar = m.olhos(); break
 		if vida.olhar == null and r < 0.85 and ps != "andar": vida.olhar = global_transform * Vector3(randf_range(-2.4, 2.4), escala * randf_range(0.9, 1.8), 2.2)
 	if pose == "parado" and ps == "parado" and vida.livre() and etapa == "":
@@ -382,6 +439,9 @@ func _na_tela() -> bool:
 func olhos() -> Vector3: return vida.onde.Head + global_basis * Vector3(0, 0.05, 0.05) if vida.active and not vida.solto else global_transform * (esq.get_bone_global_pose(esq.find_bone("Head")).origin + Vector3(0, 0.05, 0.05))
 
 ## Com quem está conversando: a pessoa mais perto que também conversa.
+func _quem_fala() -> Morador:
+	for m: Morador in presentes.values(): if m != self and m.pose == "conversar" and m.icone == "💬" and m.position.distance_to(position) < 3.6 and m._par() == null: return m
+	return null
 func _par() -> Morador:
 	var r: Morador = null; var d := 2.2
 	for m: Morador in presentes.values(): var q := m.position.distance_to(position); if m != self and q < d and m.pose == "conversar" and not m.carro: d = q; r = m

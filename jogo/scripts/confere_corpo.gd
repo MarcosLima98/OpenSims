@@ -42,7 +42,11 @@ func _lista(so: String, vezes: int) -> Array:
 	var um: Array = ["", "andar"] + Gestos.LISTA.keys() + clipes.keys() if so == "" else [so]; var r := []; for i in vezes: r += um
 	return r
 
-func _passo(m: Morador, v: Animador, dt: float) -> void: m.esq.reset_bone_poses(); m.anim.advance(dt); v._process_modification_with_delta(dt)
+func _passo(m: Morador, v: Animador, dt: float) -> void:
+	v.depois = func(): pass; v.alvos = [null, null]; v.fecha_ombros = 0.0
+	if v.gesto == "varre": m._varrer(dt)
+	if v.gesto == "cafe": m._beber(dt)
+	m.esq.reset_bone_poses(); m.anim.advance(dt); v._process_modification_with_delta(dt)
 
 ## Separa os vértices do braço (cotovelo para baixo) e os triângulos do resto do corpo.
 func _malha(m: Morador) -> Dictionary:

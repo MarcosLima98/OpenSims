@@ -42,6 +42,7 @@ var falando := false; var voz := 0.0; var enfase := 0.0; var pausa := false; var
 var rosto := {}; var pega_ar := 0.0; var _fase := 0.0; var _bate := 0.0; var corpo := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var gesto := ""; var gesto_t := 0.0; var gesto_v := 1.0; var rindo := false; var surpreso := false; var mastigando := false; var piscou := false
 
+var depois := Callable(); var punhos := [Vector3.ZERO, Vector3.ZERO]      # punhos: o meio de cada mão fechada
 var onde := {"Head": Vector3.ZERO, "hand_r": Vector3.ZERO, "hand_l": Vector3.ZERO, "foot_l": Vector3.ZERO, "foot_r": Vector3.ZERO}      # onde cada ponta ficou de verdade; fora daqui o esqueleto só mostra o clipe
 var peito := Transform3D.IDENTITY; var boca := Vector3.ZERO      # onde estão no mundo, para quem abraça ou beija
 var virado := 0.0; var polos := [Vector3(0.75, -0.6, -0.35), Vector3(-0.75, -0.6, -0.35)]
@@ -115,6 +116,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	var tp := esq.get_bone_global_pose(o.spine_03); peito = esq.global_transform * Transform3D((tp.basis * esq.get_bone_global_rest(o.spine_03).basis.inverse()).orthonormalized(), tp.origin)
 	var tc := esq.get_bone_global_pose(o.Head); boca = esq.global_transform * (tc.origin + (tc.basis * esq.get_bone_global_rest(o.Head).basis.inverse()).orthonormalized() * Vector3(0, 0.015, 0.105) * lerpf(1.0, escala, 0.5))
 	for n in onde: onde[n] = esq.global_transform * esq.get_bone_global_pose(o[n]).origin
+	if depois.is_valid():                                # a ferramenta na mão acompanha a mão deste quadro
+		for i in 2: var m: Array = ["index_01", "pinky_01", "middle_03", "thumb_03"].map(func(x): return esq.get_bone_global_pose(braco[i].d[x]).origin); punhos[i] = esq.global_transform * (m[0] * 0.17 + m[1] * 0.17 + m[2] * 0.33 + m[3] * 0.33)
+		depois.call()
 
 ## Uma voz sem palavras: sílabas de força diferente, em frases que sobem, caem e respiram.
 func _voz(dt: float) -> void:
@@ -252,7 +256,7 @@ func _bracos(dt: float, pose: Dictionary, g: Dictionary) -> void:
 		var toca: Variant = alvos[i]; if m == null or toca != null: maos_rumo[i] = maos_rumo[i].lerp(volta * (esq.global_transform.basis.orthonormalized().inverse() * (toca.get("rumo", Vector3.ZERO) as Vector3)) if toca != null else Vector3.ZERO, 1.0 - exp(-dt * 8.0))
 		var pp := Vector3(s * 0.75, -0.6, -0.35); if toca == null: toque[i] = maos[i].x if maos_prontas else base
 		if toca != null:
-			w = 1.0; pp = toca.get("polo", pp); toque[i] = (toque[i] as Vector3).move_toward(volta * (esq.global_transform.affine_inverse() * (toca.p as Vector3) - om) / comprimento, dt * 3.2); alvo = toque[i]; m = toca
+			w = 1.0; pp = toca.get("polo", pp); toque[i] = (toque[i] as Vector3).move_toward(volta * (esq.global_transform.affine_inverse() * (toca.p as Vector3) - om) / comprimento, dt * (6.0 if toca.has("firme") else 3.2)); alvo = toque[i]; m = toca
 			maos_palma[i] = maos_palma[i].lerp((volta * (esq.global_transform.basis.orthonormalized().inverse() * (toca.palma as Vector3))).normalized(), 1.0 - exp(-dt * 10.0)); maos_dedos[i] = maos_dedos[i].lerp(toca.get("dedos", Vector3(0.15, 0.2, 0.05)), 1.0 - exp(-dt * 10.0))
 		elif m != null:
 			w = m[3]; var q: Vector3 = m[0]
@@ -270,7 +274,7 @@ func _bracos(dt: float, pose: Dictionary, g: Dictionary) -> void:
 			alvo = alvo.lerp(q, w); maos_palma[i] = maos_palma[i].lerp(Vector3(m[1].x * s, m[1].y, m[1].z), 1.0 - exp(-dt * 12.0)); maos_dedos[i] = maos_dedos[i].lerp(m[2], 1.0 - exp(-dt * 14.0)); maos_rumo[i] = maos_rumo[i].lerp(Vector3(m[4].x * s, m[4].y, m[4].z), 1.0 - exp(-dt * 12.0))
 		maos_peso[i] = lerpf(maos_peso[i], w, 1.0 - exp(-dt * 12.0)); var mola: Mola = maos[i]
 		if not maos_prontas: mola.x = alvo; mola.v = Vector3.ZERO
-		var p := mola.vai(alvo, lerpf(lerpf(2.4, 3.5, pressa), 8.0, andando), 0.85 if m == null or toca != null else lerpf(0.76, 0.55, abre), dt); arrasto[i] = arrasto[i].lerp((mola.v * -0.07).limit_length(0.6), 1.0 - exp(-dt * 16.0)); polos[i] = polos[i].lerp(pp, 1.0 - exp(-dt * 8.0)); var k: float = smoothstep(0.0, 1.0, maos_peso[i])
+		var p := mola.vai(alvo, toca.get("firme", 0.0) if toca != null and toca.has("firme") else lerpf(lerpf(2.4, 3.5, pressa), 8.0, andando), 0.85 if m == null or toca != null else lerpf(0.76, 0.55, abre), dt); arrasto[i] = arrasto[i].lerp((mola.v * -0.07).limit_length(0.6), 1.0 - exp(-dt * 16.0)); polos[i] = polos[i].lerp(pp, 1.0 - exp(-dt * 8.0)); var k: float = smoothstep(0.0, 1.0, maos_peso[i])
 		var dir := (p * comprimento).normalized(); var meio := volta * (cot - om); var polo := (meio - dir * meio.dot(dir)); polo = polo.normalized() if polo.length() > 0.004 else Vector3(s * 0.4, -0.3, -0.8)
 		polo = polo.lerp(polos[i], k)
 		braco_dele = []; lado_dele = (esq.global_transform.basis.inverse() * Vector3.UP).normalized() * float(lado[i])
