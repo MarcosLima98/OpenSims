@@ -14,7 +14,7 @@ AFAZERES = {
                "onde": "calcada", "gosta": ("caprichoso", "trabalhador"), "nec": {"lazer": 4}},
     "regar_frente": {"nome": "Regar as plantas", "icone": "💧", "pose": "usar", "dur": 18, "horas": [(6, 9), (16, 19)],
                      "onde": "planta", "gosta": ("maoverde",), "nec": {"lazer": 10}},
-    "cafe_na_porta": {"nome": "Tomar um café na porta", "icone": "☕", "pose": "usar", "dur": 14, "horas": [(6, 11), (15, 17)],
+    "cafe_na_porta": {"nome": "Tomar um café na porta", "icone": "☕", "pose": "usar", "dur": 28, "horas": [(6, 11), (15, 17)],
                       "onde": "porta", "gosta": ("guloso", "sossegado"), "nec": {"lazer": 6, "energia": 5, "fome": 25}},
     "ler_fora": {"nome": "Ler ao ar livre", "icone": "📖", "pose": "ler", "dur": 24, "horas": [(9, 17)],
                  "onde": "jardim", "gosta": ("criativo", "sossegado"), "nec": {"lazer": 14}},
