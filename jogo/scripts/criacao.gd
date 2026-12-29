@@ -25,6 +25,7 @@ static func montar(ui: Interface, ap: Dictionary, nome_fixo := "", novo := {}) -
 			for k in ps: fl.add_child(ui.ficha(PARENTES[k], ap.get("parente", "nenhum") == k, func(): ap.parente = k; eu_.call(eu_), "", 13))
 		linha.call("Corpo", "base", ["Feminino", "Masculino"], false);
 		if ap.get("fase", "jovem") in ["jovem", "adulto"]: linha.call("Porte", "corpo", Morador.CORPOS, false)
+		var hr = ui.hor(8); opcoes.add_child(hr); var rr = ui.rot("Rosto", 14, Interface.TINTA, true); rr.custom_minimum_size.x = 78; hr.add_child(rr); hr.add_child(ui.ficha("Outro rosto", false, func(): ap["rosto"] = randi() % 10000; ui.quer.emit("previa", ap), "Sorteia nariz, boca, queixo e olhos", 13))
 		linha.call("Pele", "pele", Interface.PELES, true); linha.call("Cabelo", "cabelo", Morador.CABELOS, false); linha.call("Cor", "corcabelo", Interface.CABS, true); linha.call("Acessório", "acess", Morador.ACESSORIOS, false); linha.call("Roupa", "roupa", Morador.ROUPAS, false); linha.call("Em cima", "corroupa", Interface.PANOS, true); linha.call("Embaixo", "corbaixo", Interface.PANOS, true)
 	desenha.call(desenha); var err = ui.corrido("", 430, 14, Interface.BARRO); err.name = "erro"
 	if not nome_fixo:

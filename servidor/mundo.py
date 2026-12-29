@@ -360,6 +360,8 @@ class Mundo:
             if not isinstance(v, str) or not CORES_APARENCIA.match(v):
                 raise Erro("Aparência inválida.")
             ap[c] = v
+        if bruto.get("rosto") is not None:       # as feições; quem não tem usa as do próprio nome
+            ap["rosto"] = inteiro(bruto["rosto"], 0, 9999)
         return ap
 
     def novo_morador(self, dados, quem=None):
