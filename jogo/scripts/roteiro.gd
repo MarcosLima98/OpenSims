@@ -158,3 +158,17 @@ func fases() -> void:
 	await apertar("Idades"); await foto("f4", 10); await apertar("Lento"); ok("ritmo lento", await ate(func(): return j.eu.sis.idade.ritmo == "lento", 5))
 	for f in ["crianca", "adolescente", "jovem"]:
 		j.rede.enviar({"t": "aniversario", "id": bebe.id}); ok("virou " + f, await ate(func(): return bebe.fase == f and bebe.no.fase == f, 5)); await get_tree().create_timer(0.35).timeout; await foto("f5" + f, 2)
+
+## Tela inicial e criação de personagem: fotografa e mede.
+func inicio() -> void:
+	var t0 := Time.get_ticks_msec(); var c := CenaInicial.new().montar(); print("MEDE montar cena ms ", Time.get_ticks_msec() - t0); c.free()
+	for q in 3:
+		j.qualidade = q; j._qualidade(); await get_tree().create_timer(0.8).timeout; var n := Engine.get_frames_drawn(); var t := Time.get_ticks_msec(); await get_tree().create_timer(3.0).timeout
+		print("MEDE inicio qualidade ", q, " qps ", snappedf((Engine.get_frames_drawn() - n) * 1000.0 / (Time.get_ticks_msec() - t), 0.1), " tri ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " desenhos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		await foto("inicio%d" % q, 3)
+	j._quer("abrir", false); ok("abriu a cidade", await ate(func(): return j.ui.tela_cria != null or j.na_cidade, 30))
+	if not j.na_cidade:
+		await foto("criacao", 6); j._voltar(""); ok("voltou da criação sem deixar ninguém parado", j.previa == null and j.cenario.turma.all(func(n): return n.visible)); await foto("volta", 4)
+		j._quer("abrir", false); await ate(func(): return j.ui.tela_cria != null, 30); j.rede.enviar({"t": "criar", "nome": "Jurema Teste", "ap": {"base": 0, "corpo": 0, "cabelo": 7, "roupa": 2, "acess": 1, "pele": "#b98058", "corcabelo": "#4a2b1b", "corroupa": "#3f7467", "corbaixo": "#5f638f"}, "tracos": ["criativo", "sociavel"]})
+	ok("entrou na cidade", await ate(func(): return j.na_cidade, 30)); ok("a cena inicial saiu", j.cenario == null); await foto("cidade", 6)
+	j._voltar(""); await get_tree().create_timer(1.0).timeout; ok("a cena inicial voltou", j.cenario != null and not j.na_cidade)
