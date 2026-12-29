@@ -4,14 +4,14 @@ var ui := Interface.new(); var rede = Rede.new(); var cidade: Cidade; var obra =
 var cat := {}; var eu = {}; var gente = {}; var carros = {}; var lotes = {}; var voce = 0; var minuto = 600.0; var lugar = "local"; var previa: Morador; var na_cidade = false; var saindo = false; var proc = 0; var saida_visita: Dictionary = {}
 var foco := Vector3(51, 1, 24); var giro = 0.5; var incl = 0.62; var dist = 18.0; var seguir = true; var por_fora = false; var cam_livre = 0.0; var arrasto = Vector2.ZERO; var girando = false; var clicou = Vector2.INF
 var dirigindo := false; var mandado = 0.0; var enviou = false; var qualidade = 1; var som_ligado = true; var tocadores = {}; var pisada = 0.0; var aro = MeshInstance3D.new(); var raiz_py = ""; var ajuste = ConfigFile.new(); var reapresentar = false
-var partes: Array[Parte] = []
+var partes: Array[Parte] = []; var ficha := ""; var vez := ""; var caido := false
 const PORTA := 8420; const PORTA_VISITA := 8421
 
 func _ready() -> void:
 	raiz_py = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); _preparar_python(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
 	add_child(cam); cam.fov = 38; cam.near = 0.12; cam.far = 700; _luz(); _sons(); add_child(rede); partes = Parte.todas(); for p in partes: p.jogo = self; p.ui = ui; add_child(p)
 	ui.partes = partes; add_child(ui); obra.jogo = self; obra.ui = ui; add_child(obra); _aro(); _qualidade()
-	rede.chegou.connect(_chegou); rede.catalogo.connect(_catalogo); rede.caiu.connect(_caiu); ui.quer.connect(_quer); ui.escolheu.connect(func(a): if a.has("faz"): a.faz.call(); som("clique"))
+	rede.chegou.connect(_chegou); rede.catalogo.connect(_catalogo); rede.caiu.connect(_caiu); rede.oscilou.connect(_oscilou); ui.quer.connect(_quer); ui.escolheu.connect(func(a): if a.has("faz"): a.faz.call(); som("clique"))
 	get_tree().auto_accept_quit = false; _cena_inicial(); ui.inicio()
 	if OS.has_environment("ROTEIRO"): add_child((load("res://scripts/roteiro.gd") as GDScript).new())
 
@@ -116,7 +116,14 @@ func _catalogo(c: Dictionary) -> void:
 
 func _caiu(motivo: String) -> void: if not saindo: _voltar(motivo)
 
+## A conexão caiu e a volta está sendo tentada. Se o programa que serve a cidade parou aqui mesmo, não há para onde voltar.
+func _oscilou() -> void:
+	if proc and not OS.is_process_running(proc): _voltar("A conexão com a cidade caiu."); return
+	if not caido: caido = true; dirigindo = false; ui.fechar(); ui.fala_campo.release_focus(); obra.fechar()
+	parte("conexao").caiu()
+
 func _voltar(erro := "") -> void:
+	caido = false; vez = ""; ficha = ""; parte("conexao").voltou()
 	if na_cidade: for p in partes: p.saiu()
 	saindo = true; rede.fechar(); _parar_servidor(); esperando_visita = false; obra.fechar(); na_cidade = false; for g in gente.values(): g.no.queue_free()
 	for c in carros.values(): c.no.queue_free()
@@ -140,13 +147,18 @@ func _cena_inicial() -> void:
 func _chegou(t: String, a: Array) -> void:
 	match t:
 		"aberto":
+			if na_cidade: rede.enviar({"t": "entrar", "token": ficha, "vez": vez}); return
 			var f: String = OS.get_environment("OPENSIM_FICHA") if OS.has_environment("OPENSIM_FICHA") else _saida(["-m", "servidor.fichas", lugar])[1]
-			if f and f != "nova": rede.enviar({"t": "entrar", "token": f})
+			if f and f != "nova": ficha = f; rede.enviar({"t": "entrar", "token": f})
 			else: _criar()
-		"sem_ficha": _criar()
-		"mundo": _entrou(a[0])
+		"sem_ficha":
+			if na_cidade: _voltar("Essa cidade não tem mais o seu personagem.")
+			elif not parte("conexao").erro("Essa cidade ainda não aceita códigos. Peça para atualizarem o jogo."): _criar()
+		"mundo":
+			if na_cidade: _voltou(a[0])
+			else: _entrou(a[0])
 		"erro":
-			if ui.erro_criacao(a[0]): return
+			if not na_cidade and (parte("conexao").erro(a[0]) or ui.erro_criacao(a[0])): return
 			_voltar(a[0])
 		"aviso": ui.aviso(a[0]); som("aviso")
 		"t":
@@ -171,10 +183,10 @@ func _chegou(t: String, a: Array) -> void:
 
 func _criar() -> void:
 	var ap = Interface.sortear(); if previa: previa.queue_free()
-	cenario.get_children().filter(func(n): return n is Morador).map(func(n): n.visible = false); previa = Morador.new(); cenario.add_child(previa); previa.position = Vector3(1.0, 0.13, 2.9); previa.rotation.y = 0.3; previa.vestir(ap); foco = Vector3(-0.15, 1.0, 1.9); dist = 5.2; giro = 0.1; incl = 0.05; ui.criacao(ap)
+	cenario.get_children().filter(func(n): return n is Morador).map(func(n): n.visible = false); previa = Morador.new(); cenario.add_child(previa); previa.position = Vector3(1.0, 0.13, 2.9); previa.rotation.y = 0.3; previa.vestir(ap); foco = Vector3(-0.15, 1.0, 1.9); dist = 5.2; giro = 0.1; incl = 0.05; ui.criacao(ap); parte("conexao").criacao()
 
 func _entrou(d: Dictionary) -> void:
-	if d.get("token"): if not OS.has_environment("OPENSIM_FICHA"): _saida(["-m", "servidor.fichas", lugar, d.token])
+	rede.dentro(); vez = str(d.get("vez", "")); ui.fechar_janela(); if d.get("token"): ficha = d.token; if not OS.has_environment("OPENSIM_FICHA"): _saida(["-m", "servidor.fichas", lugar, d.token])
 	if cenario: cenario.queue_free(); cenario = null; previa = null
 	voce = d.voce; ui.voce = voce; minuto = d.minuto; var t0 := Time.get_ticks_msec(); for l in d.lotes: _lote(l)
 	print("MEDE lotes ms ", Time.get_ticks_msec() - t0); t0 = Time.get_ticks_msec()
@@ -188,6 +200,22 @@ func _entrou(d: Dictionary) -> void:
 	_eu(d.eu); ui.fala("", "Boas-vindas à cidade!" if d.eu.casa != null else "As casas estão ocupadas. Faça amizade e alguém pode convidar você para morar junto.")
 	if aberta_para_amigos: var r: String = _saida(["-c", "from opensim import enderecos; print(', '.join(f'{ip} ({n})' for ip, n in enderecos()) or 'este computador está sem rede')"])[1]; ui.fala("", "Endereço para seus amigos: " + r); ui.aviso("Endereço para seus amigos: " + r)
 	if not gente[voce].ap.has("base") and not OS.has_environment("ROTEIRO"): _trocar_aparencia()
+
+## A conexão voltou: refaz o que pode ter mudado e deixa a câmera e as telas como estavam.
+func _voltou(d: Dictionary) -> void:
+	if d.objetos.any(func(o): return not cat.objetos.has(o[1])) or d.carros.any(func(c): return not cat.carros.has(c.modelo)): _voltar("A cidade mudou enquanto você estava fora. Entre de novo."); return
+	rede.dentro(); vez = str(d.get("vez", "")); minuto = d.minuto; for p in partes: p.saiu()
+	for g in gente.values(): g.no.queue_free()
+	for c in carros.values(): c.no.queue_free()
+	gente.clear(); carros.clear(); voce = d.voce; ui.voce = voce; ui.pedir_resposta(null); var tem := {}; for o in d.objetos: tem[int(o[0])] = true
+	for i in cidade.de_objeto.keys(): if not tem.has(i): cidade.tirar(i)
+	for l in d.lotes: if lotes.get(int(l.id)) != l: _lote(l)
+	for o in d.objetos: cidade.objeto(o)
+	for c in d.carros: _carro(c)
+	for m in d.moradores: _morador(m)
+	for p in d.pos: gente[p[0]].no.posicao(p)
+	ui.nome.text = gente[voce].nome; for p in partes: p.entrou(d.sis.get(p.sistema))
+	_eu(d.eu); caido = false; parte("conexao").voltou(); ui.aviso("Você voltou para a cidade.")
 
 func _trocar_aparencia() -> void: var ap: Dictionary = gente[voce].no.ap.duplicate(); reapresentar = true; ui.criacao(ap, gente[voce].nome); foco = gente[voce].no.position + Vector3(0, 1, 0); por_fora = true; dist = 4.5; incl = 0.12; giro = gente[voce].no.rotation.y - 0.1; seguir = false
 
@@ -282,7 +310,7 @@ func _escondido(n: Morador) -> bool: var l = cidade.lote_em(n.position.x, n.posi
 
 func _dirigir(dt: float) -> void:
 	var c = meu_carro(); if not c: return
-	var d: Dictionary = cat.carros[c.modelo]; var tq: float = eu.tanques.get(str(c.id), 100.0); var livre = not ui.modal and not ui.fala_campo.has_focus()
+	var d: Dictionary = cat.carros[c.modelo]; var tq: float = eu.tanques.get(str(c.id), 100.0); var livre = not caido and not ui.modal and not ui.fala_campo.has_focus()
 	if motorista() and livre:
 		if not dirigindo and [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT].any(func(k): return Input.is_physical_key_pressed(k)): dirigindo = true; direcao.v = c.vel; c["para"] = null; mandado = 0
 		if dirigindo:
@@ -322,7 +350,7 @@ func _raio_objetos(px: Vector2, so_meu: bool) -> Dictionary:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F11: get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
-	if not na_cidade or reapresentar: return
+	if not na_cidade or reapresentar or caido: return
 	if ev is InputEventMouseMotion:
 		if obra.ativa: obra.g = _chao(ev.position)
 		if ev.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE): cam_livre = 3; giro -= ev.relative.x * 0.006; incl = clampf(incl + ev.relative.y * 0.005, 0.1, 1.45)

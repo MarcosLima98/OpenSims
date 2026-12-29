@@ -2,6 +2,7 @@
 import asyncio
 import json
 import logging
+import secrets
 import time
 
 from .mundo import Erro, inteiro, limpar_texto
@@ -22,6 +23,7 @@ class Sala:
         self.w = mundo
         self.v = vida or Vida(mundo)
         self.con = {}                      # id do morador -> WebSocket
+        self.vez = {}                      # id do morador -> marca da entrada mais recente
         self.abertas = 0
         self.ultimo = {}
 
@@ -75,12 +77,17 @@ class Sala:
             m, token = self.w.criar_morador(p)
             self.w.gravar()
         elif p.get("t") == "entrar":
-            m = self.w.por_token(p.get("token"))
+            if "codigo" in p:                            # veio de outro computador
+                token = self.w.sistemas["mudanca"].usar(p["codigo"])
+            m = self.w.por_token(token or p.get("token"))
             if not m:
                 ws.enviar(js(["sem_ficha"]))
                 return None
+            if p.get("vez") and m.online and p["vez"] != self.vez.get(m.id):   # volta automática de uma entrada já trocada
+                raise Erro("Seu personagem está em uso em outro computador.")
         else:
             raise Erro("Pedido inválido.")
+        self.vez[m.id] = secrets.token_hex(4)
         velho = self.con.pop(m.id, None)
         if velho:
             velho.enviar(js(["erro", "Você entrou por outra janela."]))
@@ -95,7 +102,7 @@ class Sala:
         for s in w.sistemas.values():
             s.chegou(m)
         ws.enviar(js(["mundo", {
-            "voce": m.id, "token": token, "minuto": w.minuto,
+            "voce": m.id, "token": token, "vez": self.vez[m.id], "minuto": w.minuto,
             "lotes": [w.lote_publico(l) for l in w.lotes.values()],
             "objetos": [o.publico() for o in w.objetos.values()],
             "carros": [c.publico() for c in w.carros.values()],

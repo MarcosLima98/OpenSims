@@ -104,3 +104,19 @@ func cliques() -> void:
 	ok("aba Carros", await apertar("Carros")); await get_tree().create_timer(0.3).timeout; ok("abriu a loja", await apertar("Ver carros")); await get_tree().create_timer(1.0).timeout; ok("comprou", await apertar("Comprar")); ok("carro na vaga", await ate(func(): return j.carros.values().any(func(c): return c.lote == j.eu.casa), 5))
 	ok("aba Trabalho", await apertar("Trabalho")); await get_tree().create_timer(0.3).timeout; ok("entrou na carreira", await apertar("Entrar")); ok("tem emprego", await ate(func(): return j.eu.trab != null, 5)); var z: Dictionary = j.gente.values().filter(func(q): return q.npc)[0]; ver(z.no.position.x, z.no.position.z, 7, 0.8); await get_tree().create_timer(0.6).timeout; await clique(j.cam.unproject_position(z.no.position + Vector3(0, 1.0, 0)) * get_viewport().get_screen_transform().get_scale()); ok("menu de pessoa", j.ui.menu != null); await foto("c2", 2); j.ui.fechar()
 	j._notification(NOTIFICATION_WM_CLOSE_REQUEST); await get_tree().create_timer(2.0).timeout
+
+## Precisa de testes/queda.py rodando: cai, volta sozinho, e depois entra de novo por um código, como em outro computador.
+func conexao(q: String) -> void: var f := FileAccess.open(OS.get_environment("QUEDA"), FileAccess.WRITE); f.store_string(q); f.close()
+func queda() -> void:
+	conexao("boa"); j._quer("visitar", "127.0.0.1:8472"); ok("abriu a cidade", await ate(func(): return j.ui.tela_cria != null, 60)); await foto("q1", 5)
+	j.rede.enviar({"t": "criar", "nome": "Marisol", "ap": Interface.sortear(0), "tracos": ["criativo", "sociavel"]}); ok("entrou", await ate(func(): return j.na_cidade, 60)); await get_tree().create_timer(1.0).timeout
+	var eu_era: int = j.voce; var objetos: int = j.cidade.de_objeto.size(); var pessoas: int = j.gente.size(); j.giro = 1.2; j.seguir = false; j.foco.x += 4.0; var olhar: Vector3 = j.foco
+	for q in ["cortada", "muda"]:
+		conexao(q); ok(q + ": percebeu a queda", await ate(func(): return j.caido, 15)); await get_tree().create_timer(3.0).timeout; ok(q + ": continua na cidade", j.na_cidade and j.caido); await foto("q2_" + q, 3)
+		conexao("boa"); var t := Time.get_ticks_msec(); ok(q + ": voltou sozinho", await ate(func(): return not j.caido, 25)); print("MEDE voltou em ms ", Time.get_ticks_msec() - t)
+		ok(q + ": tudo no lugar", j.na_cidade and j.voce == eu_era and j.cidade.de_objeto.size() == objetos and j.gente.size() == pessoas and j.foco == olhar); await get_tree().create_timer(0.6).timeout
+		var x: float = meu().position.x; j.rede.enviar({"t": "andar", "x": int(x) + 4, "z": 27}); ok(q + ": obedece depois de voltar", await ate(func(): return absf(meu().position.x - x) > 0.5, 15))
+	await foto("q3", 3); j.ui.abrir_ajuda(); await get_tree().process_frame; ok("pediu o código", await apertar("Usar em outro")); ok("recebeu o código", await ate(func(): return j.eu.sis.get("mudanca") != null, 5)); await foto("q4", 4); var codigo: String = j.eu.sis.mudanca.codigo
+	j._quer("voltar", null); await get_tree().create_timer(1.5).timeout; j._quer("visitar", "127.0.0.1:8472"); ok("computador novo pede para criar", await ate(func(): return j.ui.tela_cria != null, 60)); await get_tree().create_timer(0.3).timeout
+	ok("botão já moro aqui", await apertar("Já moro")); await get_tree().process_frame; var e: LineEdit = j.ui.modal.find_children("*", "LineEdit", true, false)[0]; e.text = "aaaa-aaaa"; await apertar("Entrar"); ok("recusou código errado", await ate(func(): return "não vale" in j.parte("conexao").erro_codigo.text, 5)); await foto("q5", 4)
+	e.text = codigo.to_lower(); await apertar("Entrar"); ok("entrou com o código", await ate(func(): return j.na_cidade, 60)); ok("é o mesmo personagem", j.voce == eu_era); await get_tree().create_timer(1.0).timeout; await foto("q6", 4)
