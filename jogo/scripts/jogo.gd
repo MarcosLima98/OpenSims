@@ -227,11 +227,15 @@ func _trocar_aparencia() -> void: var ap: Dictionary = gente[voce].no.ap.duplica
 
 func _lote(d: Dictionary) -> void: lotes[int(d.id)] = d; cidade.lote(d)
 func _morador(d: Dictionary) -> void:
-	if gente.has(d.id): gente[d.id].casa = d.casa; return
-	var n = Morador.new(); n.id = d.id; n.nome = d.nome; n.npc = d.npc; add_child(n); n.vestir(d.ap); gente[d.id] = {"id": d.id, "nome": d.nome, "npc": d.npc, "casa": d.casa, "dono": int(d.get("dono", 0)), "ap": d.ap, "no": n}; _etiqueta(gente[d.id])
+	if gente.has(d.id):
+		var g: Dictionary = gente[d.id]; g.casa = d.casa
+		if g.fase != d.fase: g.fase = d.fase; g.no.fase = d.fase; g.no.vestir(g.no.ap); _altura_etiqueta(g); parte("idade").cresceu(g)
+		return
+	var n = Morador.new(); n.id = d.id; n.nome = d.nome; n.npc = d.npc; n.fase = d.fase; add_child(n); n.vestir(d.ap); gente[d.id] = {"id": d.id, "fase": d.fase, "nome": d.nome, "npc": d.npc, "casa": d.casa, "dono": int(d.get("dono", 0)), "ap": d.ap, "no": n}; _etiqueta(gente[d.id])
 func _etiqueta(g: Dictionary) -> void:
 	var l = Label3D.new(); l.text = g.nome; l.font = ui.forte; l.font_size = 40; l.outline_size = 12; l.outline_modulate = Color("b9553a") if g.id == voce else Color("22443c"); l.pixel_size = 0.0024; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.position.y = 2.05; l.render_priority = 5; l.outline_render_priority = 4; g.no.add_child(l); g["rotulo"] = l
-	var f = l.duplicate() as Label3D; f.text = ""; f.modulate = Color("22443c"); f.outline_modulate = Color("fbf5e8"); f.outline_size = 22; f.width = 700; f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; f.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; f.position.y = 2.2; g.no.add_child(f); g["fala"] = f; g["fala_t"] = 0.0
+	var f = l.duplicate() as Label3D; f.text = ""; f.modulate = Color("22443c"); f.outline_modulate = Color("fbf5e8"); f.outline_size = 22; f.width = 700; f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; f.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; f.position.y = 2.2; g.no.add_child(f); g["fala"] = f; g["fala_t"] = 0.0; _altura_etiqueta(g)
+func _altura_etiqueta(g: Dictionary) -> void: var t: float = 2.05 * minf(1.0, g.no.escala); g.rotulo.position.y = t; g.fala.position.y = t + 0.15
 func _balao_fala(id: int, t: String) -> void: if gente.has(id): gente[id].fala.text = t; gente[id].fala_t = 6.5
 
 func _carro(d: Dictionary) -> void:

@@ -10,15 +10,18 @@ var id := 0; var nome = ""; var npc = false; var casa = -1; var ap = {}; var cor
 var de := Vector3.ZERO; var para = Vector3.ZERO; var rde = 0.0; var rpara = 0.0; var t0 = 0.0; var dur = 0.2; var alvo_y = 0.0; var novo = true
 var pisca := 2.0; var tempo = randf() * 9; var humor = 75.0; var objetos_mao = {}
 
+var fase := "jovem"           # idade; muda o corpo, a pele e a cor do cabelo
+var escala := 1.0             # altura do quadril em relação à de um adulto
 var andar := 0                 # em que andar está; 0 é o térreo
 
 func _init() -> void: tempo = randf() * 9
 
 func vestir(a: Dictionary) -> void:
 	ap = a.duplicate(); if not ap.has("base"): ap["base"] = BASES.get(nome, id % 2)
+	fase = ap.get("fase", fase)
 	if corpo: corpo.queue_free(); objetos_mao.clear()
-	malhas.clear(); atual = ""; var b = int(ap.base); var r = int(ap.roupa)
-	corpo = (load("res://arte/pessoas/corpo_%d%d.glb" % [b, int(ap.corpo)]) as PackedScene).instantiate(); add_child(corpo); anim = corpo.find_child("AnimationPlayer", true, false); esq = corpo.find_child("Skeleton3D", true, false)
+	malhas.clear(); atual = ""; var b = int(ap.base) if fase != "bebe" else 0; var r = int(ap.roupa) if fase != "bebe" or int(ap.roupa) != 4 else 0   # não há roupa social de bebê
+	corpo = (load("res://arte/pessoas/corpo_%d%s.glb" % [b, fase if fase in ["bebe", "crianca", "adolescente", "idoso"] else str(int(ap.corpo))]) as PackedScene).instantiate(); add_child(corpo); anim = corpo.find_child("AnimationPlayer", true, false); esq = corpo.find_child("Skeleton3D", true, false); escala = esq.get_bone_global_rest(esq.find_bone("pelvis")).origin.y / 0.9
 	var mostra = ["rosto", "olhos", "cilios", "sobrancelha", "dentes", "pele_%d" % r, "cima_%d" % r, "baixo_%d" % r, "sapato_%d" % r, "cabelo_%d" % int(ap.cabelo)]
 	if int(ap.get("acess", 0)) == 2: mostra.append("chapeu")
 	for i: MeshInstance3D in corpo.find_children("*", "MeshInstance3D", true, false):
@@ -29,16 +32,17 @@ func vestir(a: Dictionary) -> void:
 	for n in ["Interact", "Farm_Harvest", "Punch_Jab"]: anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	tocar("Idle", 0.0)
 
+func _fio() -> String: return ap.corcabelo if fase != "idoso" else Color(ap.corcabelo).lerp(Color("c9c5bd"), 0.8).to_html(false)
 static var _mats := {}
 func _material(q: String, b: int, r: int) -> Material:
 	var c = ""; var v: Dictionary
 	match q:
-		"rosto", "pele": v = {"cor": ap.pele, "tex": "pele_m.jpg" if b else "pele_f.jpg", "mistura": 0.8}; q = "pele"
+		"rosto", "pele": v = {"cor": ap.pele, "tex": ("pele_m" if b else "pele_f") + ("_madura.jpg" if fase in ["adulto", "idoso"] else ".jpg"), "mistura": 0.8}; q = "pele"
 		"olhos": v = {"tex": "brown_eye.png"}
 		"cilios": v = {"tex": "cilios_m.png" if b else "cilios.png", "cor": "14100e"}
-		"sobrancelha": v = {"tex": "sobrancelha_m.png" if b else "sobrancelha.png", "cor": Color(ap.corcabelo).darkened(0.25).to_html(false)}
+		"sobrancelha": v = {"tex": "sobrancelha_m.png" if b else "sobrancelha.png", "cor": Color(_fio()).darkened(0.25).to_html(false)}
 		"dentes": v = {"tex": "dentes.png", "rug": 0.25}
-		"cabelo": v = {"tex": FIOS[b][int(ap.cabelo)] + ".png", "cor": ap.corcabelo}
+		"cabelo": v = {"tex": FIOS[b][int(ap.cabelo)] + ".png", "cor": _fio()}
 		"chapeu": v = {"tex": "chapeu.png", "cor": "d8bd84", "pinta": true}
 		"sapato": v = {"tex": "sapato_m.png", "normal": "sapato_m_n.png", "rug": 0.5} if b else {"tex": "BootsAnkle.png", "normal": "BootsAnkle-norm.png", "cor": "7d4a33", "pinta": true, "rug": 0.45}
 		_:
@@ -96,10 +100,10 @@ func passo(dt: float, chao: Callable, eu: bool) -> void:
 		var k = clampf((Time.get_ticks_msec() / 1000.0 - t0) / dur, 0, 1); var p = de.lerp(para, k); rotation.y = lerp_angle(rotation.y, rpara, 1 - exp(-dt * 11))
 		var f = Vector3(sin(rpara), 0, cos(rpara)); var y: float = chao.call(p.x, p.z)
 		match pose:
-			"sentar": position = Vector3(p.x, y + para.y - 0.46, p.z) + f * 0.42
+			"sentar": position = Vector3(p.x, y + para.y - 0.46 * escala, p.z) + f * 0.42 * escala
 			"deitar": position = Vector3(p.x, y + para.y + 0.1, p.z) + f * DEITA.z; position.y += DEITA.y
 			_: position = Vector3(p.x, lerpf(position.y, y + (para.y if pose == "banho" else 0.0), 1 - exp(-dt * 14)), p.z)
-	var ps = pose if not carro else ("dirigir" if assento == 0 else "carona"); tocar(POSES.get(ps, "Idle"), 0.28, 1.75 if ps == "andar" else 1.0); _na_mao(ps if not carro else "")
+	var ps = pose if not carro else ("dirigir" if assento == 0 else "carona"); tocar(POSES.get(ps, "Idle"), 0.28, minf(1.75 / escala, 3.2) if ps == "andar" else 1.0); _na_mao(ps if not carro else "")
 	pisca -= dt; if pisca < -0.16: pisca = randf_range(1.6, 5.0)
 	var v = {"piscar": 1.0 if pose == "deitar" else sin(clampf(-pisca / 0.16, 0, 1) * PI), "falar": maxf(0, sin(tempo * 11) * 0.5 + sin(tempo * 17.3) * 0.4) if pose == "conversar" else 0.0, "sorrir": 0.75 if pose in ["conversar", "dancar"] else clampf((humor - 45) / 60, 0, 0.5), "triste": clampf((38 - humor) / 30, 0, 0.8), "surpresa": 0.0}
 	for n in ["rosto", "olhos", "cilios", "sobrancelha", "dentes"]:

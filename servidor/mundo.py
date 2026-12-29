@@ -124,6 +124,7 @@ class Morador:
         self.id, self.nome, self.ap, self.tracos, self.npc = id, nome, ap, tracos, npc
         self.chave = None
         self.dono = 0                         # na família de um jogador, o id dele; quem grava é o sistema familia
+        self.fase = "jovem"                   # fase da vida; quem grava é o sistema idade
         self.casa = None
         self.bolso = 0.0
         self.x = self.z = 0.0
@@ -162,7 +163,8 @@ class Morador:
         return not self.npc and not self.guiado
 
     def publico(self):
-        return {"id": self.id, "nome": self.nome, "ap": self.ap, "npc": self.npc, "casa": self.casa, "dono": self.dono}
+        return {"id": self.id, "nome": self.nome, "ap": self.ap, "npc": self.npc, "casa": self.casa, "dono": self.dono,
+                "fase": self.fase}
 
     def humor(self):
         v = list(self.nec.values())
@@ -375,6 +377,8 @@ class Mundo:
                 or len(set(tr)) != 2 or any(t not in CAT["tracos"] for t in tr):
             raise Erro("Escolha dois jeitos de ser.")
         m = Morador(self.novo_id(), nome, ap, tr)
+        for s in self.sistemas.values():
+            s.nasceu(m, dados)
         self.moradores[m.id] = m
         return m
 
@@ -403,6 +407,10 @@ class Mundo:
 
     def gente(self, lote):
         return [m for m in self.moradores.values() if m.casa == lote]
+
+    def permite(self, m, tipo, acao=None, alvo=None):
+        for s in self.sistemas.values():
+            s.permite(m, tipo, acao, alvo)
 
     def familia(self, m):
         """Todos que o mesmo jogador controla, a começar pelo personagem dele."""

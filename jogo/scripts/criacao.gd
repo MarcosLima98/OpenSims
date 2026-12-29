@@ -1,5 +1,7 @@
 class_name Criacao
-## A tela de criar o personagem e de mudar a aparência. Para outros usos, novo traz "titulo", "botao", "t" (o pedido) e "cancelar".
+## A tela de criar o personagem e de mudar a aparência. Para outros usos, novo traz "titulo", "botao", "t" (o pedido), "fases" (as idades possíveis) e "cancelar".
+const NOMES := {"bebe": "Bebê", "crianca": "Criança", "adolescente": "Adolescente", "jovem": "Jovem", "adulto": "Adulto", "idoso": "Idoso"}
+
 static func montar(ui: Interface, ap: Dictionary, nome_fixo := "", novo := {}) -> void:
 	if ui.tela_ini: ui.tela_ini.queue_free(); ui.tela_ini = null
 	if ui.tela_cria: ui.tela_cria.queue_free()
@@ -13,7 +15,12 @@ static func montar(ui: Interface, ap: Dictionary, nome_fixo := "", novo := {}) -
 				var val: Variant = "#" + vs[i] if cor else i
 				var muda = func(): ap[ch] = val; ui.quer.emit("previa", ap); eu_.call(eu_)
 				fl.add_child(ui.bolinha(Color(vs[i]), ap.get(ch) == val, muda) if cor else ui.ficha(vs[i], int(ap.get(ch, 0)) == i, muda, "", 13))
-		linha.call("Corpo", "base", ["Feminino", "Masculino"], false); linha.call("Porte", "corpo", Morador.CORPOS, false); linha.call("Pele", "pele", Interface.PELES, true); linha.call("Cabelo", "cabelo", Morador.CABELOS, false); linha.call("Cor", "corcabelo", Interface.CABS, true); linha.call("Acessório", "acess", Morador.ACESSORIOS, false); linha.call("Roupa", "roupa", Morador.ROUPAS, false); linha.call("Em cima", "corroupa", Interface.PANOS, true); linha.call("Embaixo", "corbaixo", Interface.PANOS, true)
+		if not nome_fixo:
+			var h = ui.hor(8); opcoes.add_child(h); var r = ui.rot("Idade", 14, Interface.TINTA, true); r.custom_minimum_size.x = 78; h.add_child(r); var fl = ui.flui(5); fl.custom_minimum_size.x = 340; h.add_child(fl)
+			for k in novo.get("fases", ["jovem", "adulto", "idoso"]): fl.add_child(ui.ficha(NOMES[k], ap.get("fase", "jovem") == k, func(): ap.fase = k; ui.quer.emit("previa", ap); eu_.call(eu_), "", 13))
+		linha.call("Corpo", "base", ["Feminino", "Masculino"], false);
+		if ap.get("fase", "jovem") in ["jovem", "adulto"]: linha.call("Porte", "corpo", Morador.CORPOS, false)
+		linha.call("Pele", "pele", Interface.PELES, true); linha.call("Cabelo", "cabelo", Morador.CABELOS, false); linha.call("Cor", "corcabelo", Interface.CABS, true); linha.call("Acessório", "acess", Morador.ACESSORIOS, false); linha.call("Roupa", "roupa", Morador.ROUPAS, false); linha.call("Em cima", "corroupa", Interface.PANOS, true); linha.call("Embaixo", "corbaixo", Interface.PANOS, true)
 	desenha.call(desenha); var err = ui.corrido("", 430, 14, Interface.BARRO); err.name = "erro"
 	if not nome_fixo:
 		v.add_child(ui.rot("Jeito de ser (escolha dois)", 14, Interface.TINTA, true)); var ft = ui.flui(5); ft.custom_minimum_size.x = 430; v.add_child(ft); var dt = func(eu_: Callable):
@@ -26,7 +33,7 @@ static func montar(ui: Interface, ap: Dictionary, nome_fixo := "", novo := {}) -
 		if nome_fixo: ui.quer.emit("aparencia", ap)
 		elif en.text.strip_edges().length() < 2: err.text = "Escolha um nome com pelo menos 2 letras."
 		elif tracos.size() != 2: err.text = "Escolha dois jeitos de ser."
-		else: ui.quer.emit("enviar", {"t": novo.get("t", "criar"), "nome": en.text, "ap": ap, "tracos": tracos})))
+		else: ui.quer.emit("enviar", {"t": novo.get("t", "criar"), "nome": en.text, "fase": ap.get("fase", "jovem"), "ap": ap, "tracos": tracos})))
 
 static func _traco(t: Array, k: String) -> void:
 	if k in t: t.erase(k)

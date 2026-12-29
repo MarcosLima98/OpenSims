@@ -89,31 +89,32 @@ def aplicar(v, pesos):
 
 
 def macro(f):
-    """Combina raça, sexo, músculo, peso e altura como o MakeHuman faz, para adultos jovens."""
+    """Combina idade, raça, sexo, músculo, peso e altura como o MakeHuman faz. "idade" mistura baby, child, young e old."""
     r, s = {}, f["sexo"]
     def dois(x, a, b):                                   # -1..1 em volta da média
         return {"average" + a: 1 - abs(x), ("max" if x > 0 else "min") + a: abs(x)}
     sx = {"male": s, "female": 1 - s}
-    for et, ke in f.get("origem", {"caucasian": 1}).items():
+    def por(k, v):
+        r[k] = r.get(k, 0) + v
+    for i, ki in f.get("idade", {"young": 1}).items():
+        for et, ke in f.get("origem", {"caucasian": 1}).items():
+            for g, kg in sx.items():
+                if ke * kg:
+                    por(f"macrodetails/{et}-{g}-{i}", ki * ke * kg)
         for g, kg in sx.items():
-            if ke * kg:
-                r[f"macrodetails/{et}-{g}-young"] = ke * kg
-    for g, kg in sx.items():
-        for m, km in dois(f.get("musculo", 0), "muscle", 0).items():
-            for p, kp in dois(f.get("peso", 0), "weight", 0).items():
-                k = kg * km * kp
-                if not k:
-                    continue
-                r[f"macrodetails/universal-{g}-young-{m}-{p}"] = k
-                a = f.get("altura", 0)
-                if a:
-                    r[f"macrodetails/height/{g}-young-{m}-{p}-{'max' if a > 0 else 'min'}height"] = k * abs(a)
-                q = f.get("proporcao", 0.4)
-                r[f"macrodetails/proportions/{g}-young-{m}-{p}-idealproportions"] = k * q
-                if g == "female":
+            for m, km in dois(f.get("musculo", 0), "muscle", 0).items():
+                for p, kp in dois(f.get("peso", 0), "weight", 0).items():
+                    k = ki * kg * km * kp
+                    if not k:
+                        continue
+                    por(f"macrodetails/universal-{g}-{i}-{m}-{p}", k)
+                    a = f.get("altura", 0)
+                    if a:
+                        por(f"macrodetails/height/{g}-{i}-{m}-{p}-{'max' if a > 0 else 'min'}height", k * abs(a))
+                    por(f"macrodetails/proportions/{g}-{i}-{m}-{p}-idealproportions", k * f.get("proporcao", 0.4))
                     b = f.get("busto", 0.0)
-                    if b:
-                        r[f"breast/female-young-{m}-{p}-{'max' if b > 0 else 'min'}cup-averagefirmness"] = k * abs(b)
+                    if g == "female" and b:
+                        por(f"breast/female-{i}-{m}-{p}-{'max' if b > 0 else 'min'}cup-averagefirmness", k * abs(b))
     r = {k: v for k, v in r.items() if (MH / "targets" / (k + ".target")).exists()}
     r.update(f.get("alvos", {}))
     return r
