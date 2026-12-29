@@ -322,7 +322,7 @@ func _abrir(i: int, om: Vector3, alvo: Vector3, polo: Vector3) -> Vector3:
 		soma += _fora(om.lerp(c, 0.8), volume.raios.get("upperarm2", 0.045)).length(); if soma < menor: menor = soma; melhor = q
 	return melhor
 
-const PONTOS_MAO := [["hand", Vector3(0, 0.05, 0), 0.02], ["thumb_01", Vector3(0, 0.02, 0), 0.016], ["index_01", Vector3.ZERO, 0.014], ["pinky_01", Vector3.ZERO, 0.012], ["middle_03", Vector3.ZERO, 0.01], ["middle_03", Vector3(0, 0.022, 0), 0.008], ["pinky_03", Vector3(0, 0.018, 0), 0.008], ["index_03", Vector3(0, 0.02, 0), 0.008], ["thumb_03", Vector3(0, 0.02, 0), 0.009]]
+const PONTOS_MAO := [["hand", Vector3(0, 0.05, 0), 0.02], ["thumb_01", Vector3(0, 0.02, 0), 0.016], ["index_01", Vector3.ZERO, 0.014], ["pinky_01", Vector3.ZERO, 0.012], ["middle_03", Vector3.ZERO, 0.01], ["middle_03", Vector3(0, 0.022, 0), 0.008], ["pinky_03", Vector3(0, 0.018, 0), 0.008], ["ring_03", Vector3(0, 0.02, 0), 0.008], ["index_03", Vector3(0, 0.02, 0), 0.008], ["thumb_03", Vector3(0, 0.02, 0), 0.009]]
 static func _maior(a: Vector3, b: Vector3) -> Vector3: return a if a.length_squared() >= b.length_squared() else b
 func _fora(p: Vector3, folga: float) -> Vector3:
 	var r := volume.fora(p, folga, ossos_agora)
