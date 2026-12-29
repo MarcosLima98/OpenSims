@@ -29,7 +29,7 @@ jobs:
       - name: Baixar o Godot
         run: |
           curl -fsSLo godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip
-          mkdir -p ferramentas/godot && unzip -q godot.zip -d ferramentas/godot
+          mkdir -p ferramentas/godot && python -m zipfile -e godot.zip ferramentas/godot
           mv ferramentas/godot/Godot_v4.8-stable_win64.exe ferramentas/godot/godot.exe
           mv ferramentas/godot/Godot_v4.8-stable_win64_console.exe ferramentas/godot/godot_console.exe
       - name: Preparar a arte
@@ -38,7 +38,7 @@ jobs:
         run: python -X utf8 pipeline/pacote_windows.py --baixar
       - name: Abrir como quem baixou
         run: |
-          mkdir -p "$RUNNER_TEMP/Meus Jogos" && unzip -q pacote/OpenSim-windows.zip -d "$RUNNER_TEMP/Meus Jogos"
+          mkdir -p "$RUNNER_TEMP/Meus Jogos" && python -m zipfile -e pacote/OpenSim-windows.zip "$RUNNER_TEMP/Meus Jogos"
           cd "$RUNNER_TEMP/Meus Jogos/OpenSim"
           ROTEIRO=pacote timeout 120 ./OpenSim.exe --headless --log-file "$(cygpath -w "$RUNNER_TEMP/log.txt")" || true
           cat "$RUNNER_TEMP/log.txt"
