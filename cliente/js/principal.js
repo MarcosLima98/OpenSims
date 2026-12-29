@@ -55,7 +55,7 @@ function fotografar() {
 }
 
 // ---------- lotes ----------
-function montarLote(d) {
+function montarLote(d) { d.paredes = d.paredes.filter(p => p[2] >= 0 && p[2] < 1000 && (p[0] === 'h' || p[0] === 'v')); d.pisos = d.pisos.filter(p => p[1] >= 0 && p[1] < 1000);
   const v = j.lotes.get(d.id); if (v) for (const k of ['gPiso', 'gAlta', 'gBaixa', 'gTeto']) tela.apagar(v[k]);
   d.cob = cobertos(d); d.gPiso = tela.malha(malhaPisos(d, cat)); d.gAlta = tela.malha(malhaParedes(d, cat, true));
   d.gBaixa = tela.malha(malhaParedes(d, cat, false)); d.gTeto = tela.malha(malhaTelhado(d, d.cob, cat)); j.lotes.set(d.id, d);
@@ -100,7 +100,7 @@ function posCarro([id, x, z, rot, vel]) {
   const c = j.carros.get(id); if (!c || (c === meuCarro() && dirigindo() && direcao.ativo)) return;
   if (Math.hypot(c.x - x, c.z - z) > 9) Object.assign(c, { x, z, rot }); rumo(c, { x, z, rot }); c.vel = vel; c.arot = rot;
 }
-const objeto = ([id, tipo, x, z, rot, lote, cor, est]) => { j.objetos.set(id, { id, tipo, x, z, rot, lote, cor, est }); gruposSujos = true; };
+const objeto = ([id, tipo, x, z, rot, lote, cor, est, andar]) => { if (andar) return; /* este cliente só mostra o térreo */ j.objetos.set(id, { id, tipo, x, z, rot, lote, cor, est }); gruposSujos = true; };
 const receber = {
   mundo(d) {
     tentar = 1; $('#caiu').hidden = true;
@@ -236,15 +236,15 @@ $('#v-sair').onclick = () => enviar({ t: 'sair_carro' }); $('#v-buzina').onclick
 $('#v-abastecer').onclick = () => { const c = meuCarro(); if (c) enviar({ t: 'carro', op: 'abastecer', id: c.id }); };
 const faltaDinheiro = c => c.custo && j.eu.dinheiro < c.custo ? 'faltam pitangas' : '';
 function menuObjeto(px, py, o) {
-  const ACABOU = { vazio: 'Terra vazia', plantado: 'Crescendo', regado: 'Regado, crescendo rápido', maduro: 'Pronto para colher' };
-  abrirMenu(px, py, cat.objetos[o.tipo].nome, ACABOU[o.est] || '', cat.objetos[o.tipo].acoes.filter(a => !cat.acoes[a].estado || cat.acoes[a].estado[0] === o.est)
+  const ACABOU = { vazio: 'Terra vazia', plantado: 'Crescendo', regado: 'Regado, crescendo rápido', maduro: 'Pronto para colher', quebrado: 'Com defeito' };
+  abrirMenu(px, py, cat.objetos[o.tipo].nome, ACABOU[o.est] || '', cat.objetos[o.tipo].acoes.filter(a => cat.acoes[a].estado ? cat.acoes[a].estado[0] === o.est : o.est !== 'quebrado')
     .map(a => { const c = cat.acoes[a]; return { icone: c.icone, nome: c.nome, nota: c.paga ? 'rende pitangas' : c.custo ? `custa ${c.custo}` : '', nao: faltaDinheiro(c), faz: () => enviar({ t: 'acao', tipo: 'obj', acao: a, alvo: o.id }) }; }));
 }
 function menuPessoa(px, py, m) {
   if (m.carro) { const c = j.carros.get(m.carro); if (c) return menuCarro(px, py, c); }
   if (m.id === j.voce) return abrirMenu(px, py, m.nome, 'Você', [{ icone: '🎥', nome: 'Seguir com a câmera', faz: () => { cam.seguir = true; } }]);
   const r = j.eu.rel[m.id] || 0;
-  abrirMenu(px, py, m.nome, m.npc ? 'Vizinhança' : 'Jogador(a)', Object.entries(cat.sociais).filter(([, c]) => !c.so_fase && !(c.so_jogador && (m.npc || m.casa === j.eu.casa || j.eu.casa == null)))
+  abrirMenu(px, py, m.nome, m.npc ? 'Vizinhança' : 'Jogador(a)', Object.entries(cat.sociais).filter(([, c]) => !c.so_fase && !c.romance && !(c.so_jogador && (m.npc || m.casa === j.eu.casa || j.eu.casa == null)))
     .filter(([, c]) => r <= (c.max ?? 100))
     .map(([a, c]) => ({ icone: c.icone, nome: c.nome, nao: r < c.min ? `amizade ${c.min}` : faltaDinheiro(c), faz: () => enviar({ t: 'acao', tipo: 'social', acao: a, alvo: m.id }) })));
 }
@@ -272,7 +272,7 @@ function pintarObra() {
     if (obra.f === 'pintar') corAtual = obra.cor;
     dica = { parede: 'Arraste em linha reta para erguer paredes.', porta: 'Clique em uma parede para abrir uma porta.', janela: 'Clique em uma parede para abrir uma janela.', derrubar: 'Clique ou arraste sobre as paredes para derrubar.', pintar: 'Clique ou arraste sobre as paredes para pintar.' }[obra.f] || 'O telhado aparece sozinho sobre cômodos fechados.';
   } else if (abaObra === 'pisos') {
-    itens = [...Object.entries(cat.pisos).map(([k, p]) => b(obra.piso === k, am(p.cor), p.nome, P.piso, { f: 'piso', piso: k })), b(obra.f === 'piso' && !obra.piso, am('#86b35c'), 'Tirar piso', null, { f: 'piso', piso: null })];
+    itens = [...Object.entries(cat.pisos).map(([k, p]) => b(obra.piso === k, am(p.cor), p.nome, p.preco ?? P.piso, { f: 'piso', piso: k })), b(obra.f === 'piso' && !obra.piso, am('#86b35c'), 'Tirar piso', null, { f: 'piso', piso: null })];
     dica = 'Arraste para cobrir uma área.';
   } else {
     itens = Object.entries(cat.objetos).filter(([, o]) => o.cat === abaObra && !o.publico).map(([k, o]) => b(obra.tipo === k, el('img', { src: miniaturas[k], alt: '' }), o.nome, o.preco, { f: 'por', tipo: k, cor: obra.cor || 0 }));

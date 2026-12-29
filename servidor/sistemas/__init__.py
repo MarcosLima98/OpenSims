@@ -1,7 +1,7 @@
 """Sistemas do jogo: cada arquivo desta pasta acrescenta regras sem mudar sala.py, vida.py ou mundo.py.
 
 Para criar um, ponha aqui um arquivo com uma classe que herda de Sistema. Ele é encontrado sozinho. O guia está em
-docs/projeto.md, e testes/test_sistemas.py tem um exemplo que usa todos os encaixes.
+docs/projeto.md, e reforma.py é um exemplo pequeno.
 """
 import importlib
 import pkgutil
@@ -25,8 +25,9 @@ class Sistema:
         """Dados em formato JSON, ou None se não há nada para guardar."""
         return None
 
-    def nasceu(self, m, dados):
-        """Alguém está sendo criado com esses dados e ainda não entrou na cidade. Recusa com Erro."""
+    def nasceu(self, m, dados, quem=None):
+        """Alguém está sendo criado com esses dados e ainda não entrou na cidade. quem é a pessoa que o jogador
+        controlava ao trazer um familiar. Recusa com Erro."""
 
     # ---------- simulação ----------
     def ligar(self, vida):
@@ -41,6 +42,13 @@ class Sistema:
     def permite(self, m, tipo, acao=None, alvo=None):
         """Recusa com Erro algo que m não pode fazer. tipo é o da tarefa, ou "construir", "carro" e "emprego"."""
 
+    def fez(self, m, acao, alvo, certo):
+        """m terminou uma interação com alvo; certo é False se ela não agradou."""
+
+    def vontades(self, m):
+        """O que m, vivendo sozinho, pode querer fazer: lista de (valor, tipo, ação, id do alvo)."""
+        return []
+
     def pode(self, m, t):
         """Confere uma tarefa antes de ela entrar na fila. Recusa com Erro."""
 
@@ -49,6 +57,18 @@ class Sistema:
 
     def soltar(self, m, t):
         """Desfaz uma tarefa deste sistema que terminou ou foi cancelada."""
+
+    def construiu(self, m, lote, antes, depois):
+        """Um morador mudou a casa. antes e depois vêm de Mundo.retrato()."""
+
+    def pode_usar(self, m, o, acao):
+        """Confere o uso de um objeto. Recusa com Erro."""
+
+    def usou(self, m, o, acao):
+        """Um morador terminou de usar um objeto."""
+
+    def vontade(self, m):
+        """Alguém sem ordens procura o que fazer. Devolve (ação, id do objeto) para passar na frente, ou None."""
 
     # ---------- jogadores ----------
     def chegou(self, m):

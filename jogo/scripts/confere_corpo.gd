@@ -38,7 +38,7 @@ func _corpo(c: String, roupa: int, so: String, vezes: int) -> void:
 
 var clipes := {}
 func _lista(so: String, vezes: int) -> Array:
-	clipes = CLIPES.duplicate(); for p: String in Morador.POSES: if not p in ["parado", "andar", "sentar", "deitar"]: clipes["clipe_" + p] = Morador.POSES[p]
+	clipes = CLIPES.duplicate(); for p: String in Morador.POSES: if not p in ["parado", "andar", "sentar", "deitar", "nadar"]: clipes["clipe_" + p] = Morador.POSES[p]
 	var um: Array = ["", "andar"] + Gestos.LISTA.keys() + clipes.keys() if so == "" else [so]; var r := []; for i in vezes: r += um
 	return r
 

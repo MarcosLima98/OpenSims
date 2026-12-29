@@ -27,7 +27,7 @@ class Familia(Sistema):
             raise Erro("Você ainda não tem casa para receber a família.")
         if len(w.gente(m.casa)) >= MAX_CASA:
             raise Erro(f"A casa já tem {MAX_CASA} moradores.")
-        n = w.novo_morador(p)
+        n = w.novo_morador(p, m)
         n.dono, n.casa = m.mao, m.casa
         n.online, n.guiado = True, False
         w.por_na_calcada(n)

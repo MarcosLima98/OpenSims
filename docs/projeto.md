@@ -67,6 +67,9 @@ Um recurso novo não precisa mexer em `sala.py`, `vida.py`, `mundo.py`, `jogo.gd
    | Atender a um pedido do jogador | `pedidos = {"pagar": "pagar"}` e o método `pagar(m, p)`, que confere tudo e recusa com `Erro` |
    | Rodar com o tempo | `passo(dt, minutos)` para a cidade e `viver(m, dt, minutos)` para cada morador |
    | Uma tarefa na fila do morador | `tarefas`, `pode`, `tarefa` e `soltar` |
+   | Recusar ou reagir ao uso de um objeto | `pode_usar(m, o, acao)` e `usou(m, o, acao)` |
+   | Dar uma ideia a quem está sem ordens | `vontade(m)`, que devolve a ação e o id do objeto |
+   | Saber que uma casa mudou | `construiu(m, lote, antes, depois)` |
    | Mostrar algo só ao jogador | `painel(m)`, que chega em `eu.sis.contas` |
    | Mostrar algo a todos | `publico()` para quem entra e `contar(dados)` quando muda |
 
@@ -83,6 +86,15 @@ Cada jogador tem um personagem com ficha e pode trazer outros para morar com ele
 - `Mundo.familia(m)` lista todos do mesmo jogador, e `m.mao` diz a quem alguém responde. Use os dois em vez de comparar ids.
 - Contato entre pessoas do mesmo jogador não pede licença. De outro jogador, pede, mesmo que a pessoa esteja vivendo sozinha.
 
+## Andares e paredes tortas
+
+- **Andar:** vai de -1, o porão, a 2. Cada andar é uma faixa da mesma grade: nas paredes, nos pisos, nos caminhos e em `Morador.quadrado()`, o andar vem somado em z, como `z + FAIXA * andar`. Objetos e pessoas guardam o z real e o campo `andar`. Para o quadrado de um objeto, use `o.canto`, `o.quadrados()` ou, na escada, `o.ocupa()`; para saber o andar de um z, `z // FAIXA`.
+- **Distância:** duas pessoas só estão perto se o `andar` for o mesmo. Fora do térreo, só existe chão onde há piso: use `Mundo.existe(q)`.
+- **Escada:** `Mundo.saltos` liga as duas pontas, e a busca de caminho passa por ali. `conferir_andares`, no fim de cada obra, recusa piso sem apoio e gente presa.
+- **Paredes tortas:** `formas.py` descreve diagonais e curvas. Elas tomam o quadrado inteiro (`MURO`, em `Mundo.bloq`), e `lote.gd` tem as mesmas contas.
+- **Relevo:** `Lote.relevo` guarda a altura de cada canto de quadrado, em degraus de 25 cm. `relevo.py` faz a conta da encosta, e `conferir_relevo` recusa obra que deixe a casa, um móvel ou a calçada fora do plano. Árvores e arbustos (`"ladeira": true` no catálogo) acompanham o terreno. O servidor não usa a altura para mais nada: quem anda sobe e desce só no desenho, por `Lote.morro()`.
+- **No jogo:** cada andar fora do térreo é um `Lote` filho, com os dados já sem a soma. `jogo.andar_visto` diz qual aparece.
+
 ## As fases da vida
 
 Cada morador tem uma `fase`: `bebe`, `crianca`, `adolescente`, `jovem`, `adulto` ou `idoso`. As regras estão em `servidor/sistemas/idade.py`: a duração em dias da cidade (`FASES`), a velocidade escolhida por jogador para a própria família (`RITMOS`) e o que cada idade pode fazer (`permite`). A última fase não termina, pois a morte é outra etapa.
@@ -93,10 +105,20 @@ Cada morador tem uma `fase`: `bebe`, `crianca`, `adolescente`, `jovem`, `adulto`
 - `Morador.escala` compara o quadril com o de um adulto. Use para acertar alturas de assento, etiqueta e passo.
 - Os corpos das outras idades saem de `pipeline/corpos.py`, na tabela `IDADES`. Os três portes valem para jovem e adulto.
 
+## Laços
+
+Parentesco, namoro, casamento e separação ficam em `servidor/sistemas/lacos.py`, e a aba, os menus e a árvore em `jogo/scripts/partes/lacos.gd`.
+
+- Só se guarda quem são os pais de cada um. Avós, irmãos, tios e primos saem dessa conta. Um número negativo em `pais` é alguém de quem só se sabe que existiu, e serve para dois irmãos sem pais na cidade.
+- Romance é só entre jovens, adultos e idosos que não são parentes, nem por casamento de um dos pais. `Lacos.permite` recusa no pedido, no começo e no fim da interação. Não afrouxe essa regra.
+- Em `sociais.json`, `romance` diz em que estado do casal a interação vale (`estado`, em que `""` é sem compromisso), o romance mínimo (`min`), quanto rende (`mais`) e em que estado o casal fica (`vira`).
+- Cada pessoa tem um compromisso por vez. Interação romântica com a pessoa de outro jogador sempre pede licença.
+- Um sistema pode reagir ao fim de uma interação com `fez` e sugerir o que alguém sozinho quer fazer com `vontades`.
+
 ## A cidade salva
 
 Cada sistema grava a sua parte, com a sua `versao`. Mudou o formato? Aumente a `versao` e faça `abrir` aceitar também a antiga. Lotes, objetos, moradores e carros têm versões próprias em `FORMATOS`, com a conversão em `CONVERSORES`.
 
 Antes de converter, o jogo guarda uma cópia da cidade ao lado da original. Uma cidade mais nova que o jogo é recusada sem ser alterada, e a parte de um sistema que esta cópia não tem é mantida como está.
 
-Objetos e moradores já dizem em que `andar` estão. Por enquanto é sempre 0, o térreo; caminhos e construção em outros andares chegam com a etapa de vários andares.
+Objetos e moradores dizem em que `andar` estão; 0 é o térreo.

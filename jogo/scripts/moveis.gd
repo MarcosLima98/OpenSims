@@ -217,3 +217,14 @@ static func lago() -> Node3D:
 	for q in [[-2.2, 1.0, 0.3], [-1.75, 1.32, 0.22], [2.1, -1.1, 0.28], [2.45, -0.65, 0.2]]: m.torno("folha:5f8a45", [Vector2(q[2], 0.055), Vector2(q[2] * 0.95, 0.062), Vector2(0, 0.058)], Transform3D(Basis.IDENTITY, Vector3(q[0], 0, q[1])), 20)
 	for i in 30: var a := 3.3 + i * 0.05; m.tubo("folha:7c9a4c", [Vector3(cos(a) * 3.6, 0, sin(a) * 2.55), Vector3(cos(a) * 3.6 + 0.04 * sin(i * 5.0), 0.5, sin(a) * 2.55), Vector3(cos(a) * 3.6 + 0.12 * sin(i * 5.0), 0.8 + 0.2 * sin(i * 2.0), sin(a) * 2.55 + 0.05)], 0.008, 4)
 	return _no(m, "lago")
+
+## Escada reta de um andar: sobe de +z para -z, com 4 m de comprimento.
+static func escada() -> Node3D:
+	var m := Malha.new(); var N := 14; var H: float = Lote.PE; var c := 4.0 / N
+	for i in N: m.caixa("nogueira", Vector3(0, (i + 1) * H / N - 0.02, 2.0 - (i + 0.5) * c), Vector3(0.9, 0.045, c + 0.03), 0.008, 0); m.caixa("branco", Vector3(0, (i + 0.5) * H / N - 0.02, 2.0 - i * c - 0.02), Vector3(0.88, H / N - 0.03, 0.02), 0.0, 0)
+	var ang := atan2(H, 4.0); var L := sqrt(H * H + 16.0)
+	for s in [-1, 1]:
+		m.caixa("nogueira", Vector3(s * 0.45, H / 2 - 0.06, 0), Vector3(0.045, 0.26, L), 0.006, 2, Transform3D(Basis(Vector3.RIGHT, ang), Vector3(s * 0.45, H / 2 - 0.06, 0)) * Transform3D(Basis.IDENTITY, -Vector3(s * 0.45, H / 2 - 0.06, 0)))
+		m.tubo("nogueira", [Vector3(s * 0.45, 0.95, 1.95), Vector3(s * 0.45, H + 0.88, -1.9)], 0.024, 10)
+		for i in range(0, N, 2): var z := 1.86 - i * c; var y := (i + 1) * H / N; m.tubo("grafite", [Vector3(s * 0.45, y, z), Vector3(s * 0.45, y + 0.8, z)], 0.009, 6)
+	return _no(m, "escada")

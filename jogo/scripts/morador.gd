@@ -2,7 +2,7 @@ class_name Morador extends Node3D
 ## Alguém da cidade, com a aparência escolhida e os movimentos que o servidor manda.
 const CORPOS := ["Esguio", "Médio", "Robusto"]; const CABELOS := ["Curto", "Black power", "Bagunçado", "Coque", "Comprido", "Careca", "Tranças", "Rabo de cavalo"]; const ROUPAS := ["Camiseta", "Macacão", "Camisa listrada", "Jaqueta", "Social", "Suéter"]; const ACESSORIOS := ["Nada", "Óculos", "Chapéu", "Brincos"]
 const BASES := {"Zuleica Prado": 0, "Téo Marimbondo": 1, "Nadir Campos": 0, "Iracy Monteiro": 0, "Dario Nogueira": 1, "Lila Sampaio": 0, "Osvaldo Reis": 1}
-const POSES := {"parado": "Idle", "andar": "Walk", "usar": "Interact", "sentar": "Sitting_Idle", "deitar": "LayToIdle", "agachar": "Farm_Harvest", "dancar": "Dance", "tocar": "Tocar", "ler": "Ler", "conversar": "Idle_Talking", "digitar": "Digitar", "martelar": "Martelar", "treinar": "Punch_Jab", "pescar": "Pescar", "banho": "Banho", "dirigir": "Driving", "carona": "Sitting_Idle"}
+const POSES := {"parado": "Idle", "andar": "Walk", "usar": "Interact", "sentar": "Sitting_Idle", "deitar": "LayToIdle", "agachar": "Farm_Harvest", "dancar": "Dance", "tocar": "Tocar", "ler": "Ler", "conversar": "Idle_Talking", "digitar": "Digitar", "martelar": "Martelar", "treinar": "Punch_Jab", "pescar": "Pescar", "banho": "Banho", "nadar": "Jog_Fwd", "dirigir": "Driving", "carona": "Sitting_Idle"}
 # textura do conjunto por base e roupa: [arquivo, claridade de cima, claridade de baixo]
 const CONJ := [[["female_casualsuit01", 0.31, 0.4], ["male_worksuit01", 0.95, 0.5], ["male_casualsuit03", 0.3, 0.4], ["male_casualsuit05", 0.27, 0.4], ["female_elegantsuit01", 0.3, 0.29]], [["male_casualsuit06", 0.81, 0.4], ["male_worksuit01", 0.95, 0.5], ["male_casualsuit03", 0.3, 0.4], ["male_casualsuit05", 0.27, 0.4], ["male_elegantsuit01", 0.17, 0.16]]]
 const FIOS := [["short03", "afro01", "messy", "Hair_bun_brown", "long01", "", "trancas", "ponytail01"], ["short02", "afro01", "short01", "Hair_bun_brown", "long01", "", "trancas", "ponytail01"]]
@@ -45,6 +45,7 @@ func vestir(a: Dictionary) -> void:
 		var n = String(i.name)
 		if not n in mostra: i.queue_free(); continue
 		malhas[n] = i; i.material_override = _material(n.get_slice("_", 0), b, r)
+	Rosto.ajustar(malhas, corpo.scene_file_path); Rosto.feicoes(malhas, int(ap.get("rosto", String(nome).hash() % 10000)))
 	vida.molde = Volume.medir("%s %d" % [corpo.scene_file_path, r], esq, malhas)
 	_acessorio()
 	for n in ["Interact", "Farm_Harvest", "Punch_Jab"]: anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
@@ -220,6 +221,10 @@ func _mover(dt: float, chao: Callable, ps: String) -> String:
 	var k = clampf((agora() - t0) / dur, 0, 1); rpos = de.lerp(para, k); var p := rpos; var f = Vector3(sin(rpara), 0, cos(rpara)); var y: float = chao.call(p.x, p.z); var giro: float = rpara; var antes_giro := rotation.y
 	if etapa in ["cama_vai", "cama_senta", "cama_deita", "acorda"]: return _na_cama(dt, p, y)
 	vida.deitado = 1.0 if pose == "deitar" else 0.0
+	rotation.x = lerp_angle(rotation.x, 0.3 if pose == "nadar" else 0.0, 1 - exp(-dt * 6))
+	if pose == "nadar":                                  # de barriga na água, com as braçadas do clipe
+		vel = Vector3.ZERO; vida.andando = 0.0; vida.em_pe = 0.0; rotation.y = lerp_angle(rotation.y, rpara, 1 - exp(-dt * 11)); anim.speed_scale = 1.0; tocar(POSES[pose], 0.28, 0.45)
+		position = Vector3(p.x, lerpf(position.y, -1.08 * escala + sin(tempo * 2.2) * 0.04, 1 - exp(-dt * 5)), p.z) - Vector3(sin(rotation.y), 0, cos(rotation.y)) * 0.3; return pose
 	if pose == "deitar" or pose == "banho":
 		rotation.y = lerp_angle(rotation.y, rpara, 1 - exp(-dt * 11)); vel = Vector3.ZERO; anim.speed_scale = 1.0; vida.andando = 0.0; tocar(POSES[pose])
 		if pose == "deitar": position = Vector3(p.x, y + para.y + 0.1, p.z) + f * DEITA.z; position.y += DEITA.y; vida.em_pe = 0.0; cama_em = p; cama_em.y = para.y; cama_giro = rpara
@@ -353,7 +358,7 @@ func _a_dois(dt: float) -> void:
 ## Escolhe para onde olhar e qual gesto fazer, conforme a ação e com quem se está.
 func _agir(dt: float, chao: Callable, ps: String) -> void:
 	var perto: bool = visible and _na_tela()
-	vida.active = perto and not carro and (pose != "deitar" or fase != "bebe"); falando = false; tom = ""; vida.alvos = [null, null]
+	vida.active = perto and not carro and pose != "nadar" and (pose != "deitar" or fase != "bebe"); falando = false; tom = ""; vida.alvos = [null, null]
 	if not vida.active: vida.soltar(); return
 	vida.chao = chao.call(position.x, position.z); vida.peso_corpo = clampf(humor / 55.0, 0.0, 1.0); vida.animo = clampf(humor / 100.0, 0.0, 1.0); vida.falando = false; if com == null: cima = 0
 	vida.fecha_ombros = 0.42 if parte == "abraco" else 0.0; vida.cede = cima > 0 if cima else not inicia; vida.lado = [cima, cima] if cima else [-1, 1]; vida.outro = com.vida if com and junto_k > 0.2 and com.vida.active else null

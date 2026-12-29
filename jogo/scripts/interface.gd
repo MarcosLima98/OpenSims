@@ -29,6 +29,7 @@ func inicio(erro := "") -> void:
 	tela_ini = cartao(28, 26); raiz.add_child(tela_ini); prender(tela_ini, Control.PRESET_CENTER_LEFT, 70, 0); var v = vert(12); v.custom_minimum_size.x = 380; tela_ini.add_child(v)
 	v.add_child(rot("OpenSim", 52, BARRO, true)); v.add_child(corrido("Uma cidade para viver do seu jeito, dividida com gente de verdade.", 380, 16)); var bs = []
 	bs.append(forte_botao("Jogar na minha cidade", func(): _ocupar(bs, "Abrindo a cidade..."); quer.emit("abrir", false))); bs.append(ficha("Jogar e receber amigos", false, func(): _ocupar(bs, "Abrindo a cidade para os amigos..."); quer.emit("abrir", true), "", 16))
+	for p in partes: p.no_inicio(v)
 	for b in bs: v.add_child(b)
 	v.add_child(rot("Ou entre na cidade de alguém:", 15)); var h = hor(); v.add_child(h); var e = campo("Endereço, como 192.168.0.10"); e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e); var ir = func(): if e.text.strip_edges(): _ocupar(bs, "Procurando a cidade..."); quer.emit("visitar", e.text)
 	var en = ficha("Entrar", false, ir, "", 16); h.add_child(en); bs.append(en); e.text_submitted.connect(func(_t): ir.call()); var h2 = hor(); v.add_child(h2); h2.add_child(ficha("Mods", false, func(): quer.emit("mods", null), "", 15)); h2.add_child(ficha("Sair", false, func(): quer.emit("sair_do_jogo", null), "", 15))
@@ -51,7 +52,7 @@ func erro_criacao(t: String) -> bool:
 	if tela_cria: (tela_cria.find_child("erro", true, false) as Label).text = t; return true
 	return false
 
-static func sortear(base := -1) -> Dictionary: return {"base": base if base >= 0 else randi() % 2, "corpo": randi() % 3, "cabelo": randi() % 8, "roupa": randi() % 6, "acess": [0, 0, 1, 2, 3].pick_random(), "pele": "#" + PELES.pick_random(), "corcabelo": "#" + CABS.pick_random(), "corroupa": "#" + PANOS.pick_random(), "corbaixo": "#" + PANOS.pick_random()}
+static func sortear(base := -1) -> Dictionary: return {"base": base if base >= 0 else randi() % 2, "rosto": randi() % 10000, "corpo": randi() % 3, "cabelo": randi() % 8, "roupa": randi() % 6, "acess": [0, 0, 1, 2, 3].pick_random(), "pele": "#" + PELES.pick_random(), "corcabelo": "#" + CABS.pick_random(), "corroupa": "#" + PANOS.pick_random(), "corbaixo": "#" + PANOS.pick_random()}
 
 func entrar() -> void:
 	for t in [tela_ini, tela_cria]: if t: t.queue_free()
@@ -105,7 +106,7 @@ func abrir_mapa() -> void: var v = janela("Mapa da cidade", 960); var m = Mapa.n
 
 func abrir_ajuda() -> void:
 	var v = janela("Menu", 620); var g = GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 18); v.add_child(g)
-	for q in [["Clique", "em um objeto, pessoa, carro ou no chão para escolher o que fazer"], ["Botão direito", "gira a vista. A roda aproxima"], ["W A S D, Q E", "movem e giram a vista. No carro, W A S D dirigem"], ["Espaço, H, X", "no carro: frear, buzinar e sair"], ["F, M, Tab", "seguir seu personagem, mapa, ver a casa por fora"], ["1 a 8", "trocam quem você controla na família"], ["R, C, Esc", "na reforma: gira o móvel, troca a cor, larga a ferramenta"], ["F11", "tela cheia"]]: g.add_child(rot(q[0], 15, TINTA, true)); g.add_child(corrido(q[1], 450, 15))
+	for q in [["Clique", "em um objeto, pessoa, carro ou no chão para escolher o que fazer"], ["Botão direito", "gira a vista. A roda aproxima"], ["W A S D, Q E", "movem e giram a vista. No carro, W A S D dirigem"], ["Espaço, H, X", "no carro: frear, buzinar e sair"], ["F, M, Tab", "seguir seu personagem, mapa, ver a casa por fora"], ["1 a 8", "trocam quem você controla na família"], ["Page Up, Page Down", "mostram o andar de cima e o de baixo"], ["R, C, Esc", "na reforma: gira o móvel, troca a cor, larga a ferramenta"], ["F11", "tela cheia"]]: g.add_child(rot(q[0], 15, TINTA, true)); g.add_child(corrido(q[1], 450, 15))
 	if cat.get("mods"): v.add_child(corrido("Mods desta cidade: " + ", ".join(cat.mods.map(func(m): return m.nome)) + ".", 620))
 	var f = flui(); v.add_child(f); f.add_child(ficha("Mudar aparência", false, func(): fechar_janela(); quer.emit("trocar_aparencia", null))); f.add_child(ficha("Fiquei preso", false, func(): fechar_janela(); quer.emit("enviar", {"t": "destravar"}))); f.add_child(ficha("Vontade própria: " + ("sim" if eu.get("autonomia") else "não"), false, func(): quer.emit("enviar", {"t": "autonomia", "v": not eu.autonomia}); fechar_janela()))
 	if eu.get("casa") != null: var l: Dictionary = lotes[int(eu.casa)]; f.add_child(ficha("Visitas: " + ("podem entrar" if l.aberta else "não"), false, func(): quer.emit("enviar", {"t": "casa_aberta", "v": not l.aberta}); fechar_janela()))

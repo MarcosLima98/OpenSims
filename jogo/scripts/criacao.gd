@@ -1,6 +1,7 @@
 class_name Criacao
-## A tela de criar o personagem e de mudar a aparência. Para outros usos, novo traz "titulo", "botao", "t" (o pedido), "fases" (as idades possíveis) e "cancelar".
+## A tela de criar o personagem e de mudar a aparência. Para outros usos, novo traz "titulo", "botao", "t" (o pedido), "fases" (as idades possíveis), "parentes" (idade -> o que pode ser de quem está em "de") e "cancelar".
 const NOMES := {"bebe": "Bebê", "crianca": "Criança", "adolescente": "Adolescente", "jovem": "Jovem", "adulto": "Adulto", "idoso": "Idoso"}
+const PARENTES := {"nenhum": "Sem parentesco", "filho": "Filho ou filha", "irmao": "Irmão ou irmã", "pai": "Pai ou mãe", "par": "Marido ou esposa"}
 
 static func montar(ui: Interface, ap: Dictionary, nome_fixo := "", novo := {}) -> void:
 	if ui.tela_ini: ui.tela_ini.queue_free(); ui.tela_ini = null
@@ -18,8 +19,13 @@ static func montar(ui: Interface, ap: Dictionary, nome_fixo := "", novo := {}) -
 		if not nome_fixo:
 			var h = ui.hor(8); opcoes.add_child(h); var r = ui.rot("Idade", 14, Interface.TINTA, true); r.custom_minimum_size.x = 78; h.add_child(r); var fl = ui.flui(5); fl.custom_minimum_size.x = 340; h.add_child(fl)
 			for k in novo.get("fases", ["jovem", "adulto", "idoso"]): fl.add_child(ui.ficha(NOMES[k], ap.get("fase", "jovem") == k, func(): ap.fase = k; ui.quer.emit("previa", ap); eu_.call(eu_), "", 13))
+		if novo.has("parentes"):
+			var ps: Array = novo.parentes.call(ap.get("fase", "jovem")); if not ap.get("parente", "nenhum") in ps: ap.erase("parente")
+			var h = ui.hor(8); opcoes.add_child(h); var r = ui.corrido("É de " + novo.de, 78, 14, Interface.TINTA); r.add_theme_font_override("font", ui.forte); h.add_child(r); var fl = ui.flui(5); fl.custom_minimum_size.x = 340; h.add_child(fl)
+			for k in ps: fl.add_child(ui.ficha(PARENTES[k], ap.get("parente", "nenhum") == k, func(): ap.parente = k; eu_.call(eu_), "", 13))
 		linha.call("Corpo", "base", ["Feminino", "Masculino"], false);
 		if ap.get("fase", "jovem") in ["jovem", "adulto"]: linha.call("Porte", "corpo", Morador.CORPOS, false)
+		var hr = ui.hor(8); opcoes.add_child(hr); var rr = ui.rot("Rosto", 14, Interface.TINTA, true); rr.custom_minimum_size.x = 78; hr.add_child(rr); hr.add_child(ui.ficha("Outro rosto", false, func(): ap["rosto"] = randi() % 10000; ui.quer.emit("previa", ap), "Sorteia nariz, boca, queixo e olhos", 13))
 		linha.call("Pele", "pele", Interface.PELES, true); linha.call("Cabelo", "cabelo", Morador.CABELOS, false); linha.call("Cor", "corcabelo", Interface.CABS, true); linha.call("Acessório", "acess", Morador.ACESSORIOS, false); linha.call("Roupa", "roupa", Morador.ROUPAS, false); linha.call("Em cima", "corroupa", Interface.PANOS, true); linha.call("Embaixo", "corbaixo", Interface.PANOS, true)
 	desenha.call(desenha); var err = ui.corrido("", 430, 14, Interface.BARRO); err.name = "erro"
 	if not nome_fixo:
@@ -33,7 +39,7 @@ static func montar(ui: Interface, ap: Dictionary, nome_fixo := "", novo := {}) -
 		if nome_fixo: ui.quer.emit("aparencia", ap)
 		elif en.text.strip_edges().length() < 2: err.text = "Escolha um nome com pelo menos 2 letras."
 		elif tracos.size() != 2: err.text = "Escolha dois jeitos de ser."
-		else: ui.quer.emit("enviar", {"t": novo.get("t", "criar"), "nome": en.text, "fase": ap.get("fase", "jovem"), "ap": ap, "tracos": tracos})))
+		else: ui.quer.emit("enviar", {"t": novo.get("t", "criar"), "nome": en.text, "fase": ap.get("fase", "jovem"), "parente": ap.get("parente", "nenhum"), "ap": ap, "tracos": tracos})))
 
 static func _traco(t: Array, k: String) -> void:
 	if k in t: t.erase(k)
