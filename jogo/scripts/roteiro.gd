@@ -178,7 +178,7 @@ func rostos() -> void:
 	j.ui.visible = false; j.qualidade = 2; j._qualidade(); j.cenario.turma.map(func(n): n.visible = false); j.cenario.set_process(false); j.cenario.bola.visible = false
 	var peles := ["#f0cdb0", "#e0ab82", "#b98058", "#8d5a3b", "#6b4028", "#44291d"]; var fios := ["#1f1917", "#4a2b1b", "#8a5a30", "#d0a050", "#a03c22", "#2e1a12"]; var fila := []
 	for k in 16:
-		var i := k % 8; var ap := {"base": (k + k / 8) % 2, "corpo": k % 3, "cabelo": i, "roupa": [0, 2, 3, 5][k % 4], "acess": [0, 0, 1, 3][k % 4] if k < 8 else 0, "pele": peles[k % 6], "corcabelo": fios[(k * 5 + 1) % 6], "corroupa": ["#d8a23f", "#3f7467", "#b9603f", "#66688f"][k % 4], "corbaixo": "#39424f", "fase": ["jovem", "jovem", "adulto", "jovem", "idoso", "jovem", "jovem", "adolescente"][i] if k < 8 else "jovem"}
+		var i := k % 8; var ap := {"rosto": k * 631 + 5, "base": (k + k / 8) % 2, "corpo": k % 3, "cabelo": i, "roupa": [0, 2, 3, 5][k % 4], "acess": [0, 0, 1, 3][k % 4] if k < 8 else 0, "pele": peles[k % 6], "corcabelo": fios[(k * 5 + 1) % 6], "corroupa": ["#d8a23f", "#3f7467", "#b9603f", "#66688f"][k % 4], "corbaixo": "#39424f", "fase": ["jovem", "jovem", "adulto", "jovem", "idoso", "jovem", "jovem", "adolescente"][i] if k < 8 else "jovem"}
 		var m := Morador.new(); j.cenario.add_child(m); m.vestir(ap); m.position = Vector3(-1.05 + i * 0.4, 0.13, 2.3 if k < 8 else 40.0); m.rotation.y = 0.15 - i * 0.05; m.tocar("Idle", 0); m.anim.seek(k * 0.3, true); m.anim.pause(); fila.append(m)
 		m.position.y += 1.62 - (m.position.y + m.esq.get_bone_global_pose(m.esq.find_bone("Head")).origin.y)
 	for q in [["dia", 11.0], ["tarde", 17.0]]:
@@ -194,3 +194,8 @@ func rostos() -> void:
 	j.minuto = 660; await get_tree().create_timer(0.6).timeout; await foto("ro_idades", 4)
 	for m in fila: for p in ["rosto", "olhos", "cilios", "sobrancelha", "dentes"]: var i: MeshInstance3D = m.malhas[p]; var b := i.find_blend_shape_by_name("piscar"); if b >= 0: i.set_blend_shape_value(b, 1.0)
 	await foto("ro_pisca", 4)
+	for g in 2:                                    # só as feições mudam
+		for k in 16:
+			var m: Morador = fila[k]; m.position.z = 2.3 if k < 8 else 40.0
+			if k < 8: m.vestir({"base": g, "corpo": 1, "cabelo": 5, "roupa": 0, "acess": 0, "pele": "#b98058", "corcabelo": "#2e1a12", "corroupa": "#3f7467", "corbaixo": "#39424f", "fase": "jovem", "rosto": 100 + k * 77}); m.position.y = 1.62 - m.esq.get_bone_global_rest(m.esq.find_bone("Head")).origin.y; m.tocar("Idle", 0); m.anim.seek(0.1, true); m.anim.pause()
+		await get_tree().create_timer(0.4).timeout; await foto("ro_feicoes%d" % g, 4)

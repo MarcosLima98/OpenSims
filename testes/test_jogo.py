@@ -20,6 +20,15 @@ def ficha(nome):
     return {"t": "criar", "nome": nome, "ap": AP, "tracos": ["guloso", "criativo"]}
 
 
+class Aparencia(unittest.TestCase):
+    def test_rosto_e_opcional_e_conferido(self):
+        self.assertNotIn("rosto", Mundo.conferir_aparencia(AP))          # cidades antigas continuam como estavam
+        self.assertEqual(Mundo.conferir_aparencia({**AP, "rosto": 4321})["rosto"], 4321)
+        for ruim in (-1, 10000, "7", 1.5, True):
+            with self.assertRaises(Erro):
+                Mundo.conferir_aparencia({**AP, "rosto": ruim})
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.w = Mundo()
