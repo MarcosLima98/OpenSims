@@ -11,7 +11,8 @@ RITMOS = {"desligado": 0.0, "lento": 0.5, "normal": 1.0, "rapido": 3.0}
 APRENDE = {"crianca": 1.25, "adolescente": 1.15}
 BEBE_FAZ = {"dormir", "cochilar", "sentar", "relaxar", "assistir", "dancar", "contemplar", "olhar_peixes"}
 BEBE_FALA = {"conversar", "abracar", "piada", "elogiar", "dancar_junto"}        # com bebê, dos dois lados
-CRIANCA_NAO = {"cozinhar", "milho", "assar", "montar", "treinar"}
+CRIANCA_NAO = {"cozinhar", "milho", "assar", "montar", "treinar", "reparar", "apagar"}
+DE_MAIS_VELHO = {"construir", "carro", "colar", "desfazer", "refazer", "tecnico", "faxina", "pagar_conta", "debito", "imprevistos"}
 POUCO = 25.0                   # abaixo disso o bebê reclama
 FALTA = {"fome": "está com fome", "higiene": "precisa de um banho", "energia": "está com sono",
          "lazer": "quer brincar", "companhia": "quer companhia"}
@@ -110,8 +111,10 @@ class Idade(Sistema):
             raise Erro("Bebê ainda não consegue fazer isso." if m.fase == "bebe" else "Isso é para quem é mais velho.")
         elif tipo in ("emprego", "trabalho") and menor:
             raise Erro("Só dá para ter emprego a partir da fase jovem.")
-        elif tipo in ("construir", "carro") and m.fase in ("bebe", "crianca"):
+        elif tipo in DE_MAIS_VELHO and m.fase in ("bebe", "crianca"):
             raise Erro("Peça a alguém mais velho da casa.")
+        elif tipo == "nadar" and m.fase == "bebe":
+            raise Erro("Bebê ainda não sabe nadar.")
         elif tipo == "entrar" and menor:
             c = self.w.carros[alvo]
             if 0 not in c.gente and c.lote == m.casa:

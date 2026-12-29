@@ -8,7 +8,8 @@ var partes: Array[Parte] = []; var ficha := ""; var vez := ""; var caido := fals
 const PORTA := 8420; const PORTA_VISITA := 8421
 
 func _ready() -> void:
-	raiz_py = OS.get_executable_path().get_base_dir().path_join("recursos") if no_pacote else ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); _preparar_python(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
+	if no_pacote: OS.set_environment("OPENSIM_PACOTE", "1")
+	raiz_py = _raiz(); _preparar_python(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
 	add_child(cam); cam.fov = 38; cam.near = 0.12; cam.far = 700; _luz(); _sons(); add_child(rede); partes = Parte.todas(); for p in partes: p.jogo = self; p.ui = ui; add_child(p)
 	ui.partes = partes; add_child(ui); obra.jogo = self; obra.ui = ui; add_child(obra); _aro(); _qualidade()
 	rede.chegou.connect(_chegou); rede.catalogo.connect(_catalogo); rede.caiu.connect(_caiu); rede.oscilou.connect(_oscilou); ui.quer.connect(_quer); ui.escolheu.connect(func(a): if a.has("faz"): a.faz.call(); som("clique"))
@@ -54,6 +55,12 @@ func _misturar(dt: float) -> void:
 # ---------- servidor ----------
 var no_windows := OS.get_name() == "Windows"; var no_pacote := OS.has_feature("template"); var programa_py := "/usr/bin/env"; var inicio_py := PackedStringArray(); var aviso_parar := ""
 
+## No pacote pronto, o servidor fica em recursos (Linux) ou ao lado do programa (Windows). No projeto, ao lado da pasta jogo.
+func _raiz() -> String:
+	var aqui := OS.get_executable_path().get_base_dir()
+	for p in [aqui.path_join("recursos"), aqui]: if DirAccess.dir_exists_absolute(p.path_join("servidor")): return p
+	return ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+
 ## No pacote de Linux, o Python vem junto, em recursos/python, e a pasta do jogo pode ser só de leitura.
 ## No Linux, o env entra na pasta do projeto e chama o python3. No Windows não há env: o Python é procurado, e a pasta vai por PYTHONPATH.
 func _preparar_python() -> void:
@@ -69,6 +76,7 @@ func _achar_certificados() -> void:
 
 func _achar_python() -> String:
 	if OS.has_environment("OPENSIM_PYTHON"): return OS.get_environment("OPENSIM_PYTHON")
+	var junto := raiz_py.path_join("python/python.exe"); if FileAccess.file_exists(junto): return junto
 	var melhor := ""; var versao := 10
 	for base: String in [OS.get_environment("LOCALAPPDATA").path_join("Programs/Python"), OS.get_environment("ProgramFiles")]:
 		for d in DirAccess.get_directories_at(base):
@@ -78,7 +86,7 @@ func _achar_python() -> String:
 
 func _python(args: PackedStringArray) -> int: return OS.create_process(programa_py, inicio_py + args)
 func _saida(args: PackedStringArray) -> Array: var o = []; var c = OS.execute(programa_py, inicio_py + args, o, true); return [c, str(o[0]).strip_edges() if o else ""]
-func _mundo() -> String: return OS.get_environment("OPENSIM_MUNDO") if OS.has_environment("OPENSIM_MUNDO") else OS.get_data_dir().path_join("opensim/mundo.json") if no_pacote else raiz_py.path_join("dados/mundo.json")
+func _mundo() -> String: return OS.get_environment("OPENSIM_MUNDO") if OS.has_environment("OPENSIM_MUNDO") else OS.get_data_dir().path_join("opensim/mundo.json") if no_pacote and not no_windows else raiz_py.path_join("dados/mundo.json")
 ## A cidade do pacote é outra, então a ficha também: usar a mesma apagaria a do personagem de quem joga pela pasta do projeto.
 func _lugar_ficha() -> String: return "pacote" if no_pacote and lugar == "local" else lugar
 func _porta() -> int: return int(OS.get_environment("OPENSIM_PORTA")) if OS.has_environment("OPENSIM_PORTA") else PORTA
@@ -87,7 +95,7 @@ func _porta_em_uso(p: int) -> bool: var t = TCPServer.new(); var e = t.listen(p,
 
 func _abrir(rede_: bool) -> void:
 	if _porta_em_uso(_porta()): return ui.inicio("A cidade já está aberta em outro lugar deste computador. Feche a outra e tente de novo.")
-	saindo = false; lugar = "local"; var a = PackedStringArray(["-m", "servidor", "--porta", str(_porta()), "--mundo", _mundo(), "--pai", str(OS.get_process_id())]); if rede_: a.append("--rede")
+	var qual: Parte = parte("cidades"); saindo = false; lugar = qual.lugar(); var a = PackedStringArray(["-m", "servidor", "--porta", str(_porta()), "--mundo", qual.arquivo(), "--pai", str(OS.get_process_id())]); if rede_: a.append("--rede")
 	if no_windows: aviso_parar = OS.get_user_data_dir().path_join("parar-%d" % OS.get_process_id()); DirAccess.remove_absolute(aviso_parar); a.append_array(["--parar", aviso_parar])
 	proc = _python(a)
 	if proc <= 0: proc = 0; aviso_parar = ""; return ui.inicio("Não encontrei o Python. Instale o 3.11 ou mais novo e tente de novo.")
@@ -120,7 +128,7 @@ func _parar_servidor() -> void:
 func parte(n: String) -> Parte: return get_node(n)
 
 func _catalogo(c: Dictionary) -> void:
-	if int(c.get("protocolo", 0)) != 2: _voltar("Essa cidade usa outra versão do jogo."); return
+	if int(c.get("protocolo", 0)) != 3: _voltar("Essa cidade usa outra versão do jogo."); return
 	cat = c; ui.cat = c; if cidade: cidade.queue_free()
 	var t0 := Time.get_ticks_msec(); Objetos.prontos.clear(); cidade = Cidade.new(); add_child(cidade); cidade.montar(c); direcao.cidade = cidade; print("MEDE montar cidade ms ", Time.get_ticks_msec() - t0)
 
@@ -292,7 +300,7 @@ func _quer(q: String, v: Variant) -> void:
 		"reformar":
 			if obra.ativa: obra.fechar()
 			else: obra.abrir()
-		"mostrar": foco = Vector3(v.x, 0.8, v.z); seguir = false; dist = minf(dist, 14)
+		"mostrar": andar_visto = v.get("andar", 0); foco = Vector3(v.x, 0.8 + andar_visto * Lote.PE, v.z); seguir = false; dist = minf(dist, 14)
 		"ir_lote": rede.enviar({"t": "andar", "x": v.x + (8 if v.lugar and v.baias else 7), "z": v.z + 17 if v.norte else v.z - 2}); seguir = true
 		"abastecer": var c = meu_carro(); if c: rede.enviar({"t": "carro", "op": "abastecer", "id": c.id})
 		"mods": _mods()
@@ -306,7 +314,7 @@ func _process(dt: float) -> void:
 	if esperando_visita: _ouvir_visita()
 	_hora(); _misturar(dt)
 	if na_cidade: _farol()
-	if na_cidade: _mover(dt); _camera(dt); cidade.passo(dt, cam.position, foco, dist, por_fora, int(eu.casa) if obra.ativa else -1); ui.relogio(minuto)
+	if na_cidade: _mover(dt); _camera(dt); cidade.visto = andar_visto; cidade.passo(dt, cam.position, foco, dist, por_fora, int(eu.casa) if obra.ativa else -1); ui.relogio(minuto)
 	else: _por_camera()
 
 func _mover(dt: float) -> void:
@@ -317,11 +325,14 @@ func _mover(dt: float) -> void:
 	for g in gente.values():
 		var n: Morador = g.no; var c: Dictionary = carros.get(n.carro, {}) if n.carro else {}
 		if c: var a: Vector3 = c.no.assentos[mini(n.assento, c.no.assentos.size() - 1)]; n.position = c.no.position + Basis(Vector3.UP, c.rot) * Vector3(a.x, 0.09 if n.assento == 0 else 0.1, a.z + 0.42); n.rotation.y = c.rot
-		var longe = Vector2(n.position.x - foco.x, n.position.z - foco.z).length(); n.visible = longe < 90 and not _escondido(n); n.passo(dt, cidade.altura, g.id == voce); g.rotulo.visible = longe < 26 and dist < 34; g.fala_t -= dt; g.fala.visible = g.fala_t > 0
+		var longe = Vector2(n.position.x - foco.x, n.position.z - foco.z).length(); n.visible = longe < 90 and not _escondido(n); n.passo(dt, cidade.altura.bind(n.andar), g.id == voce); g.rotulo.visible = longe < 26 and dist < 34; g.fala_t -= dt; g.fala.visible = g.fala_t > 0
 	if gente.has(voce):
-		var n: Morador = gente[voce].no; aro.position = Vector3(n.position.x, cidade.altura(n.position.x, n.position.z) + 0.012, n.position.z); aro.rotation.y += dt * 0.4
+		var n: Morador = gente[voce].no; aro.position = Vector3(n.position.x, cidade.altura(n.position.x, n.position.z, n.andar) + 0.012, n.position.z); aro_giro += dt * 0.4; var l_aro: Lote = cidade.lote_em(n.position.x, n.position.z); aro.basis = Basis(Quaternion(Vector3.UP, l_aro.inclinacao(n.position.x, n.position.z) if l_aro and l_aro.relevo and n.andar == 0 else Vector3.UP)) * Basis(Vector3.UP, aro_giro)
 		if n.pose == "andar": pisada -= dt; if pisada <= 0: pisada = 0.36; if dist < 24: som("passo%d" % (randi() % 3))
-func _escondido(n: Morador) -> bool: var l = cidade.lote_em(n.position.x, n.position.z); return l != null and not l.dentro_vis and l.cobertos.has(Vector2i(floori(n.position.x), floori(n.position.z)))
+func _escondido(n: Morador) -> bool:
+	var l = cidade.lote_em(n.position.x, n.position.z); if l == null: return false
+	if l.aberto: return n.andar > l.visto or (l.visto < 0) != (n.andar < 0)
+	var q: Lote = l if n.andar == 0 else l.andares.get(n.andar); return n.andar < 0 or q != null and not q.dentro_vis and q.cobertos.has(Vector2i(floori(n.position.x), floori(n.position.z)))
 
 func _dirigir(dt: float) -> void:
 	var c = meu_carro(); if not c: return
@@ -353,14 +364,17 @@ func _aro() -> void:
 	aro.mesh = m.pronta(); aro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; aro.visible = false; add_child(aro)
 
 # ---------- mouse e teclado ----------
-func _chao(px: Vector2) -> Vector2: var h: Variant = Plane(Vector3.UP, 0.05).intersects_ray(cam.project_ray_origin(px), cam.project_ray_normal(px)); return Vector2(h.x, h.z) if h != null else Vector2.INF
+var andar_visto := 0; var aro_giro := 0.0
+func _chao(px: Vector2, andar := andar_visto) -> Vector2:
+	if andar == 0 and cidade.tem_relevo: var t: Vector3 = cidade.no_terreno(cam.project_ray_origin(px), cam.project_ray_normal(px)); return Vector2(t.x, t.z) if t != Vector3.INF else Vector2.INF
+	var h: Variant = Plane(Vector3.UP, 0.05 + andar * Lote.PE).intersects_ray(cam.project_ray_origin(px), cam.project_ray_normal(px)); return Vector2(h.x, h.z) if h != null else Vector2.INF
 
 func objeto_em(px: Vector2, so_meu := false) -> Dictionary: var a = _raio_objetos(px, so_meu); return a.get("obj", {})
 func _raio_objetos(px: Vector2, so_meu: bool) -> Dictionary:
 	var o = cam.project_ray_origin(px); var d = cam.project_ray_normal(px); var m = INF; var r = {}
-	for q in cidade.lotes[int(eu.casa)].objetos.values() if so_meu else cidade.todos():
-		var c: Dictionary = cat.objetos[q.tipo]; if not q.no.visible or (not so_meu and not c.acoes): continue
-		var t = Objetos.tamanho(q.tipo, q.rot); var h: Variant = AABB(Vector3(q.x + 0.04, 0, q.z + 0.04), Vector3(t.x - 0.08, c.h, t.y - 0.08)).intersects_ray(o, d); if h != null and o.distance_to(h) < m: m = o.distance_to(h); r = {"obj": q, "d": m}
+	for q in cidade.lotes[int(eu.casa)].nivel(andar_visto).objetos.values() if so_meu else cidade.todos():
+		var c: Dictionary = cat.objetos[q.tipo]; var a: int = q.get("andar", 0); if not q.no.is_visible_in_tree() or (not so_meu and (not c.acoes or a != andar_visto and cidade.lote_em(q.x, q.z) and cidade.lote_em(q.x, q.z).aberto)): continue
+		var t = Objetos.tamanho(q.tipo, q.rot); var h: Variant = AABB(Vector3(q.x + 0.04, a * Lote.PE if a else q.no.position.y, q.z + 0.04), Vector3(t.x - 0.08, c.h, t.y - 0.08)).intersects_ray(o, d); if h != null and o.distance_to(h) < m: m = o.distance_to(h); r = {"obj": q, "d": m}
 	return r
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -380,8 +394,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if obra.ativa: obra.soltar(ev.position)
 				else: clicar(ev.position)
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
-		if obra.ativa and ev.keycode in [KEY_R, KEY_C, KEY_ESCAPE]: obra.tecla(ev.keycode); return
 		for p in partes: if p.tecla(ev): return
+		if obra.ativa and ev.keycode in [KEY_R, KEY_C, KEY_ESCAPE]: obra.tecla(ev.keycode); return
 		match ev.keycode:
 			KEY_TAB: _quer("fora", null)
 			KEY_ESCAPE:
@@ -404,18 +418,20 @@ func clicar(px: Vector2) -> void:
 	if a.has("mor"): return _menu_pessoa(px, a.mor)
 	if a.has("carro"): return _menu_carro(px, a.carro)
 	if a.has("obj"): return _menu_objeto(px, a.obj)
-	var g = _chao(px); if g == Vector2.INF or g.x < 0 or g.y < 0 or g.x >= cidade.LARG or g.y >= cidade.PROF: return
+	var andar := andar_visto; var g = _chao(px); var la = cidade.lote_em(g.x, g.y) if andar and g != Vector2.INF else null; if andar and (la == null or not la.aberto or not la.nivel(andar).forro_de.has(Vector2i(floori(g.x), floori(g.y)))): andar = 0; g = _chao(px, 0)
+	if g == Vector2.INF or g.x < 0 or g.y < 0 or g.x >= cidade.LARG or g.y >= cidade.PROF: return
 	var l = cidade.lote_em(g.x, g.y); var nome: String = l.dados.nome if l else "Gramado"; if not l and cidade.na_rua(g.x, g.y, 3.0): var r: Array = cat.mapa.ruas.duplicate(); r.sort_custom(func(p, q): return absf(p - g.y) < absf(q - g.y)); nome = cat.mapa.nomes.get(str(int(r[0])), "Rua")
-	ui.abrir(px, nome, [{"nome": "Ir até aqui", "faz": func(): rede.enviar({"t": "andar", "x": floori(g.x), "z": floori(g.y)})}])
+	var itens = [] if andar == 0 and cidade.na_agua(g.x, g.y) else [{"nome": "Ir até aqui", "faz": func(): rede.enviar({"t": "andar", "x": floori(g.x), "z": floori(g.y) + andar * Lote.FAIXA})}]; if andar == 0: for p in partes: p.no_chao(g.x, g.y, itens)
+	if itens: ui.abrir(px, nome, itens)
 
 func _falta(c: Dictionary) -> String: return "faltam pitangas" if c.get("custo", 0) > eu.dinheiro else ""
 func _menu_objeto(px: Vector2, o: Dictionary) -> void:
 	var l = []
 	for k in cat.objetos[o.tipo].acoes:
-		var c: Dictionary = cat.acoes[k]; if c.has("estado") and c.estado[0] != o.est: continue
+		var c: Dictionary = cat.acoes[k]; if c.get("estado", [""])[0] != o.est and (c.has("estado") or o.est == "quebrado"): continue
 		l.append({"nome": c.nome, "nota": "rende pitangas" if c.has("paga") else "custa %d" % c.custo if c.has("custo") else "", "nao": _falta(c), "faz": func(): rede.enviar({"t": "acao", "tipo": "obj", "acao": k, "alvo": o.id})})
 	for p in partes: p.no_objeto(o, l)
-	var est: String = {"plantado": ", crescendo", "regado": ", crescendo rápido", "maduro": ", pronto para colher"}.get(o.est, ""); ui.abrir(px, cat.objetos[o.tipo].nome + est, l)
+	var est: String = {"plantado": ", crescendo", "regado": ", crescendo rápido", "maduro": ", pronto para colher", "quebrado": ", com defeito"}.get(o.est, ""); ui.abrir(px, cat.objetos[o.tipo].nome + est, l)
 func _menu_pessoa(px: Vector2, g: Dictionary) -> void:
 	var l = []; for p in partes: p.na_pessoa(g, l)
 	ui.abrir(px, g.nome, l)

@@ -2,6 +2,7 @@
 import { Malha, clarear } from './malha.js';
 import { cadeia, mover, rotX, rotY, rotZ } from './mat.js';
 
+const NOVAS = ['#8c2f2b', '#2f4a6b', '#c9b79a', '#efe6d4', '#6b4a36', '#33363a']; // só na escolha de cor do jogo
 export const TECIDOS = ['#d65f43', '#3f8f86', '#e2ae3f', '#6d6fae', '#7f9f4d', '#c9718f'];
 const MAD = '#a86f42', MAD2 = '#7c4d2e', MAD3 = '#cf9a63', FER = '#4a4f55', CREME = '#f4ead5', LATAO = '#d9a441';
 const CROMO2 = '#b9bfc4';
@@ -283,6 +284,10 @@ const M = {
       if (i % 3 === 2) { m.cil(x, 0.26, z, 0.01, 0.01, 0.34, FOLHA, { n: 5 }); m.esf(x, 0.46, z, 0.08, 0.15, 0.08, FOLHA, { n: 7 }); m.esf(x + 0.07, 0.44, z + 0.03, 0.045, 0.045, 0.045, '#d8432f', { n: 7 }); }
       else { m.esf(x, 0.3, z, 0.15, 0.09, 0.15, i % 3 ? '#8cc063' : '#9a5a86', { n: 7, facetado: true }); m.esf(x, 0.36, z, 0.07, 0.07, 0.07, '#cfe59a', { n: 6 }); } }
   },
+  sujeira(m, c) { const t = ['#7b6248', '#7fa6ad', '#39342f'][Math.max(0, TECIDOS.indexOf(c))] || '#7b6248'; for (let i = 0; i < 6; i++) m.cil(Math.cos(i * 2.4) * 0.05 * i, 0.004, Math.sin(i * 2.4) * 0.05 * i, 0.17 - i * 0.015, 0.15 - i * 0.015, 0.008, t, { n: 10 }); },
+  fogo(m) { for (let i = 0; i < 6; i++) { const x = Math.cos(i * 1.9) * 0.2, z = Math.sin(i * 1.9) * 0.2; m.cil(x, 0, z, 0.15, 0.01, 0.5 + (i % 3) * 0.2, i % 2 ? '#ff9a35' : '#ffd05a', { n: 7, brilho: 2 }); } },
+  alarme(m, c) { m.cil(0, 0, 0, 0.17, 0.17, 0.03, FER, { n: 14 }); m.cil(0, 0.03, 0, 0.03, 0.03, 0.9, FER, { n: 8 }); m.caixa(0, 0.88, 0, 0.3, 0.38, 0.1, CREME, { q: 0.03 }); m.caixa(0, 1.08, 0.05, 0.2, 0.12, 0.02, c); m.esf(0, 1.28, 0, 0.05, 0.05, 0.05, '#d8401a', { n: 8, brilho: 2 }); },
+  escada(m) { for (let i = 0; i < 14; i++) m.caixa(0, i * 0.2, 1.86 - i * 0.286, 0.9, 0.2, 0.29, MAD2); },
   coreto(m) {
     m.cil(0, 0, 0, 0.2, 0.17, 0.04, FER, { n: 12 }); m.cil(0, 0.03, 0, 0.015, 0.015, 1.25, FER, { n: 8 }); m.esf(0, 1.32, 0.02, 0.055, 0.075, 0.055, '#2b2b2d', { n: 10 });
     m.caixa(-0.33, 0, -0.25, 0.26, 0.44, 0.24, '#c4553d'); m.cil(-0.33, 0.2, -0.13, 0.08, 0.08, 0.001, '#26262a', { n: 12 });
@@ -290,7 +295,7 @@ const M = {
   },
 };
 export function modelo(tipo, cor = 0, est = '', dados = null) {
-  const m = new Malha(), c = TECIDOS[cor] || TECIDOS[0];
+  const m = new Malha(), c = TECIDOS[cor % 100] || NOVAS[cor % 100 - TECIDOS.length] || TECIDOS[0];
   if (dados?.modelo) pecas(m, dados.modelo, c); else if (Object.hasOwn(M, tipo)) M[tipo](m, c, est); else m.caixa(0, 0, 0, 0.8, 0.8, 0.8, c);
   return m;
 }

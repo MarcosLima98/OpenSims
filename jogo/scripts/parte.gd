@@ -3,6 +3,7 @@ class_name Parte extends Node
 ## Serve para uma aba do painel, itens nos menus, uma tecla ou o lado visual de um sistema do servidor.
 var aba := ""                 # nome da aba no painel do personagem; vazio se não tiver
 var ordem := 100              # quem vem primeiro nas abas e nos menus
+var aba_obra := ""            # nome da aba na reforma; vazio se não tiver
 var sistema := ""             # apelido do sistema do servidor que esta parte mostra
 var jogo: Node; var ui: Interface
 var cat: Dictionary: get = _cat
@@ -27,7 +28,21 @@ func painel(_p: VBoxContainer) -> void: pass
 func no_objeto(_o: Dictionary, _itens: Array) -> void: pass
 func na_pessoa(_g: Dictionary, _itens: Array) -> void: pass
 func no_carro(_c: Dictionary, _itens: Array) -> void: pass
+## Clicou no chão, em x e z.
+func no_chao(_x: float, _z: float, _itens: Array) -> void: pass
+## Tela inicial, antes de entrar em uma cidade.
+func no_inicio(_v: VBoxContainer) -> void: pass
 func no_menu(_botoes: Container) -> void: pass
+
+# ---------- reforma ----------
+## Põe os itens da aba com item.call(nome, preço, ligado, desenho, ferramenta) e devolve a dica.
+## A ferramenta é um dicionário com "f" e "dono": self. Se tiver "agora", só chama essa função.
+func obra_itens(_item: Callable) -> String: return ""
+## Marcas da ferramenta no chão, para cada quadro. Pode mudar a cor em m.
+func obra_marcas(_m: StandardMaterial3D) -> Array: return []
+## Soltou o botão do mouse. O começo do arrasto está em jogo.obra.ini e o fim em jogo.obra.g.
+func obra_soltar() -> void: pass
+func obra_fechou() -> void: pass
 
 # ---------- cidade ----------
 ## Entrou na cidade. dados é o que publico() do sistema devolveu, ou null.

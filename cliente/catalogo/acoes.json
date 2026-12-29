@@ -37,6 +37,9 @@
   "assistir_peca":{"nome":"Assistir ao ensaio","icone":"🎭","pose":"parado","dur":40,"nec":{"lazer":42},"custo":5,"auto":true},
   "oficina_arte":{"nome":"Aula de desenho","icone":"✏️","pose":"usar","dur":60,"nec":{"lazer":18},"hab":"arte","custo":8,"auto":true},
   "comprar_fruta":{"nome":"Comer uma salada de frutas","icone":"🍉","pose":"usar","dur":12,"nec":{"fome":42},"custo":7,"auto":true},
-  "pescar":{"nome":"Pescar","icone":"🎣","pose":"pescar","dur":50,"nec":{"lazer":30},"venda":[8,3],"hab":"folego","auto":true}
+  "pescar":{"nome":"Pescar","icone":"🎣","pose":"pescar","dur":50,"nec":{"lazer":30},"venda":[8,3],"hab":"folego","auto":true},
+  "limpar":{"nome":"Limpar","icone":"🧹","pose":"agachar","dur":10,"nec":{"higiene":-2}},
+  "reparar":{"nome":"Consertar","icone":"🔧","pose":"martelar","dur":40,"nec":{"higiene":-5},"hab":"oficina","estado":["quebrado",""]},
+  "apagar":{"nome":"Apagar o fogo","icone":"🧯","pose":"usar","dur":3,"nec":{"energia":-2}}
  }
 }

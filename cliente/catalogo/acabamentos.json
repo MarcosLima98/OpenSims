@@ -1,0 +1,8 @@
+{
+ "acabamentos": {
+  "cor":["#b9603f","#3f7467","#d8a23f","#66688f","#7f9550","#b86a80","#8c2f2b","#2f4a6b","#c9b79a","#efe6d4","#6b4a36","#33363a"],
+  "madeira":[{"nome":"Original","cor":"#87563a"},{"nome":"Nogueira","cor":"#7a4f35","mat":"nogueira"},{"nome":"Carvalho","cor":"#c79a68","mat":"carvalho"},{"nome":"Mogno","cor":"#7a3526","mat":"mad:7a3526"},{"nome":"Laca branca","cor":"#eee7d8","mat":"verniz:eee7d8"},{"nome":"Ébano","cor":"#2c2420","mat":"mad:2c2420"}],
+  "pano":[{"nome":"Linho","cor":"#b9603f"},{"nome":"Bouclê","cor":"#cbb99c","mat":"boucle"},{"nome":"Couro","cor":"#7d4a30","mat":"couro"},{"nome":"Veludo","cor":"#5c3a5e","mat":"veludo"}],
+  "metal":[{"nome":"Original","cor":"#9a9c9e"},{"nome":"Latão","cor":"#c99a4b","mat":"latao"},{"nome":"Aço","cor":"#c8cbce","mat":"aco"},{"nome":"Preto","cor":"#26282a","mat":"preto"}]
+ }
+}

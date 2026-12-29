@@ -59,7 +59,7 @@ export function terreno(mapa, lotes) {
 
 // Quadrados cobertos: os que não alcançam a borda do lote sem cruzar parede.
 export function cobertos(l) {
-  const muro = new Set(l.paredes.map(p => p.slice(0, 3).join())), fora = new Set(), fila = [];
+  const muro = new Set(l.paredes.filter(p => p[3] < 5).map(p => p.slice(0, 3).join())), fora = new Set(), fila = [];
   const visita = (x, z) => { const k = x + ',' + z; if (x < l.x - 1 || z < l.z - 1 || x > l.x + LOTE_L || z > l.z + LOTE_P || fora.has(k)) return; fora.add(k); fila.push([x, z]); };
   visita(l.x - 1, l.z - 1);
   while (fila.length) {
@@ -95,6 +95,11 @@ export function malhaParedes(l, cat, alta) {
     const bl = (u, y, lu, h, e, k, op) => o === 'h' ? m.caixa(cx + u, y, cz, lu, h, e, k, op) : m.caixa(cx, y, cz + u, e, h, lu, k, op);
     const L = 1 + E, R = { q: 0 };
     if (tipo === 1 || !alta && tipo === 3) { bl(0, 0, L, H, E, c, R); bl(0, 0, L + 0.02, 0.12, E + 0.03, M, R); }
+    if (tipo >= 5) { // cerca, portão e mureta
+      if (tipo === 7) { bl(0, 0, L, 0.7, E, c, R); bl(0, 0.7, L, 0.06, E + 0.08, topo, R); }
+      else { for (const s of [-1, 1]) bl(s * 0.5, 0, 0.09, 0.95, 0.09, c, R); for (let i = -2; i <= 2; i++) bl(i * 0.18, 0.08, 0.08, tipo === 6 ? 0.6 : 0.78, 0.03, c, R); }
+      continue;
+    }
     if (tipo === 2) {
       for (const s of [-1, 1]) bl(s * 0.5, 0, 0.14, alta ? 2.12 : H, E + 0.05, M, { q: 0.01 });
       if (alta) { bl(0, 2.1, L, H - 2.1, E, c, R); bl(0, 2.06, 1.14, 0.1, E + 0.05, M, { q: 0.01 }); }
