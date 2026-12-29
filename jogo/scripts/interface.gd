@@ -29,6 +29,7 @@ func inicio(erro := "") -> void:
 	tela_ini = cartao(28, 26); raiz.add_child(tela_ini); prender(tela_ini, Control.PRESET_CENTER_LEFT, 70, 0); var v = vert(12); v.custom_minimum_size.x = 380; tela_ini.add_child(v)
 	v.add_child(rot("OpenSim", 52, BARRO, true)); v.add_child(corrido("Uma cidade para viver do seu jeito, dividida com gente de verdade.", 380, 16)); var bs = []
 	bs.append(forte_botao("Jogar na minha cidade", func(): _ocupar(bs, "Abrindo a cidade..."); quer.emit("abrir", false))); bs.append(ficha("Jogar e receber amigos", false, func(): _ocupar(bs, "Abrindo a cidade para os amigos..."); quer.emit("abrir", true), "", 16))
+	for p in partes: p.no_inicio(v)
 	for b in bs: v.add_child(b)
 	v.add_child(rot("Ou entre na cidade de alguém:", 15)); var h = hor(); v.add_child(h); var e = campo("Endereço, como 192.168.0.10"); e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e); var ir = func(): if e.text.strip_edges(): _ocupar(bs, "Procurando a cidade..."); quer.emit("visitar", e.text)
 	var en = ficha("Entrar", false, ir, "", 16); h.add_child(en); bs.append(en); e.text_submitted.connect(func(_t): ir.call()); var h2 = hor(); v.add_child(h2); h2.add_child(ficha("Mods", false, func(): quer.emit("mods", null), "", 15)); h2.add_child(ficha("Sair", false, func(): quer.emit("sair_do_jogo", null), "", 15))

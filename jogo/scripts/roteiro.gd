@@ -108,6 +108,11 @@ func cores() -> void:
 	j.seguir = false; ver(l.x + 6, l.z + 8, 9, 0.8, 0.3); await foto("m1", 6)
 	await muda.call("sofa", 7 + 400 + 3000); await foto("m2", 6); await muda.call("cama", 6 + 200 + 1000); await muda.call("mesa", 500); await muda.call("geladeira", 9 + 20000); await muda.call("luminaria", 11 + 30000); await foto("m3", 8)
 	ver(alvo.call("sofa").x + 1, alvo.call("sofa").z + 0.5, 4.5, 0.6, 1.2); await foto("m4", 8); ok("foi de graça", j.eu.dinheiro == grana); j.rede.enviar({"t": "desfazer"}); ok("desfez", await ate(func(): return alvo.call("luminaria").cor == 0, 5))
+func cidades() -> void:
+	var c: Parte = j.parte("cidades"); await foto("c1", 6); await entrar(); j._voltar(); await get_tree().process_frame; c.abrir(); await get_tree().process_frame; var l: Array = c.pedir(["listar"]).ok; ok("listou a cidade", l.size() == 1 and l[0].gente.size() == 1); var velha: String = c.atual
+	c._faz(["criar", "Praia do Sossego"], func(id): c.escolher(id, "Praia do Sossego")); ok("criou e escolheu", c.atual.begins_with("praia-do-sossego-")); await foto("c2", 6)
+	c._faz(["duplicar", velha]); ok("duplicou", c.pedir(["listar"]).ok.size() == 3); c.copias({"id": velha, "nome": "Minha cidade"}); await foto("c3", 6); ok("tem cópia de segurança", c.pedir(["copias", velha]).ok.size() >= 1)
+	j.ui.fechar_janela(); await entrar_nova(); ok("está na cidade nova", j.lugar == "cidade:" + c.atual and j.minuto < 600); ok("não mexe com a cidade aberta", c.pedir(["apagar", velha]).has("erro")); await foto("c4", 6)
 func ui_fecha() -> void: j.ui.fechar_janela()
 func tecla_unica(k: Key) -> void: for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = ap; Input.parse_input_event(e)
 func atalho(k: Key) -> void:

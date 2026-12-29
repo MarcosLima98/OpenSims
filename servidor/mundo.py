@@ -221,6 +221,7 @@ CAMPOS = ("id", "nome", "ap", "tracos", "npc", "chave", "casa", "bolso", "x", "z
 class Mundo:
     def __init__(self, arquivo=None):
         self.arquivo = Path(arquivo) if arquivo else None
+        self.nome = ""                        # como o jogador chama esta cidade
         self.minuto = 8 * 60.0                # minutos de jogo desde o dia 0
         self.prox = 1
         self.lotes, self.objetos, self.moradores = {}, {}, {}
@@ -652,7 +653,7 @@ class Mundo:
             v = s.gravar()
             if v is not None:
                 partes[s.nome] = {"versao": s.versao, "dados": v}
-        d = {"versao": VERSAO, "formatos": FORMATOS, "partes": partes, "minuto": self.minuto, "prox": self.prox,
+        d = {"versao": VERSAO, "nome": self.nome, "formatos": FORMATOS, "partes": partes, "minuto": self.minuto, "prox": self.prox,
              "lotes": [{**self.lote_publico(l), "dinheiro": l.dinheiro} for l in self.lotes.values()],
              "objetos": [[o.id, o.tipo, o.x, o.z, o.rot, o.lote, o.cor, o.est, o.andar] for o in self.objetos.values()],
              "moradores": [{c: getattr(m, c) for c in CAMPOS} for m in self.moradores.values()],
@@ -684,6 +685,7 @@ class Mundo:
             for n in range(v, FORMATOS[p]):
                 CONVERSORES[p, n](d)
         dx = 8 if velha == 1 else 0           # a cidade cresceu e ganhou uma avenida a oeste
+        self.nome = str(d.get("nome", ""))
         self.minuto, self.prox = d["minuto"], d["prox"]
         g = d.get("guardado", {})
         for l in d["lotes"]:

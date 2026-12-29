@@ -7,7 +7,7 @@ import os
 import socket
 from pathlib import Path
 
-from . import mods, mundo as estado
+from . import cidades, mods, mundo as estado
 from .mundo import CAT, RAIZ, Mundo
 from .sala import Sala
 from .web import atender
@@ -80,10 +80,22 @@ def _porta_so_nossa(maquina, porta):
     return s
 
 
+async def _guardar_copias(arq):
+    while True:
+        await asyncio.sleep(cidades.INTERVALO)
+        try:
+            await asyncio.to_thread(cidades.copiar, arq)
+        except OSError:                                  # disco cheio não pode parar a cidade
+            log.exception("não consegui guardar a cópia de segurança")
+
+
 async def servir(fim, ao_abrir, rede=False, porta=PORTA, mundo=MUNDO):
     """Serve até o evento "fim" e grava a cidade. ao_abrir() roda quando a porta está pronta."""
     for a in mods.carregar():
         log.warning("Mod ignorado. %s", a)
+    aviso = cidades.conferir(mundo)
+    if aviso:
+        log.warning(aviso)
     sala = Sala(Mundo(mundo))
     gerados = paginas(CAT, estado.MODS)
     def chegou(r, w):
@@ -94,10 +106,12 @@ async def servir(fim, ao_abrir, rede=False, porta=PORTA, mundo=MUNDO):
     else:
         srv = await asyncio.start_server(chegou, maquina, porta)
     rodando = asyncio.create_task(sala.rodar())
+    copiando = asyncio.create_task(_guardar_copias(mundo))
     try:
         ao_abrir()
         await fim.wait()
     finally:
         rodando.cancel()
+        copiando.cancel()
         srv.close()
         sala.w.gravar()

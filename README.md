@@ -31,7 +31,7 @@ Para pôr o ícone no menu de aplicativos:
 python3 opensim.py --instalar
 ```
 
-Em **Menu**, dentro do jogo, estão os comandos e a qualidade gráfica (leve, média ou alta). A cidade é gravada em `dados/mundo.json` a cada 30 segundos e ao fechar. A ficha que liga você ao seu personagem e os seus mods ficam em `~/.local/share/opensim`.
+Em **Menu**, dentro do jogo, estão os comandos e a qualidade gráfica (leve, média ou alta). A cidade é gravada em `dados/mundo.json` a cada 30 segundos e ao fechar. Na tela inicial, **Trocar de cidade** cria outras cidades e volta para cópias de segurança, guardadas em `dados/copias` ao abrir e a cada meia hora. A ficha que liga você ao seu personagem e os seus mods ficam em `~/.local/share/opensim`.
 
 ### No Windows
 

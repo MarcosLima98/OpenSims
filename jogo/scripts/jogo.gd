@@ -77,7 +77,7 @@ func _porta_em_uso(p: int) -> bool: var t = TCPServer.new(); var e = t.listen(p,
 
 func _abrir(rede_: bool) -> void:
 	if _porta_em_uso(_porta()): return ui.inicio("A cidade já está aberta em outro lugar deste computador. Feche a outra e tente de novo.")
-	saindo = false; lugar = "local"; var a = PackedStringArray(["-m", "servidor", "--porta", str(_porta()), "--mundo", _mundo(), "--pai", str(OS.get_process_id())]); if rede_: a.append("--rede")
+	var qual: Parte = parte("cidades"); saindo = false; lugar = qual.lugar(); var a = PackedStringArray(["-m", "servidor", "--porta", str(_porta()), "--mundo", qual.arquivo(), "--pai", str(OS.get_process_id())]); if rede_: a.append("--rede")
 	if no_windows: aviso_parar = OS.get_user_data_dir().path_join("parar-%d" % OS.get_process_id()); DirAccess.remove_absolute(aviso_parar); a.append_array(["--parar", aviso_parar])
 	proc = _python(a)
 	if proc <= 0: proc = 0; aviso_parar = ""; return ui.inicio("Não encontrei o Python. Instale o 3.11 ou mais novo e tente de novo.")
