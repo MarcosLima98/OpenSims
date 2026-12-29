@@ -1,0 +1,100 @@
+"""Copiar cômodos e trocar a casa por uma pronta. A planta vem do jogador e é conferida e cobrada aqui."""
+from ..mundo import CAT, LOTE_L, LOTE_P, Erro, Objeto, inteiro
+from . import Sistema
+
+MAX_OBJ = 120
+
+
+def lista(p, campo, maximo, tam):
+    v = p.get(campo, [])
+    if not isinstance(v, list) or len(v) > maximo or any(not isinstance(i, list) or len(i) != tam for i in v):
+        raise Erro("Essa planta não vale.")
+    return v
+
+
+class Plantas(Sistema):
+    nome = "plantas"
+    pedidos = {"colar": "colar"}
+
+    def colar(self, m, p):
+        """Constrói a planta a partir do canto (x, z) do lote. Com "limpar", ela substitui a casa inteira."""
+        w = self.w
+        lote = w._meu_lote(m)
+        pl = p.get("planta")
+        if not isinstance(pl, dict):
+            raise Erro("Essa planta não vale.")
+        x0, z0 = lote.x + inteiro(p.get("x"), 0, LOTE_L), lote.z + inteiro(p.get("z"), 0, LOTE_P)
+        paredes, pisos, objetos = lista(pl, "paredes", 512, 5), lista(pl, "pisos", LOTE_L * LOTE_P, 3), lista(pl, "objetos", MAX_OBJ, 5)
+        if not (paredes or pisos or objetos):
+            raise Erro("Não tem nada para copiar aí.")
+        fora, pr = 0, CAT["precos"]
+        lugares = {}
+        try:
+            with w.obra(m, lote):
+                if p.get("limpar") is True:
+                    self._limpar(m, lote, lugares)
+                custo = 0
+                for o, x, z, tipo, cor in paredes:
+                    if o not in ("h", "v"):
+                        raise Erro("Essa planta não vale.")
+                    a = (o, x0 + inteiro(x, 0, LOTE_L), z0 + inteiro(z, 0, LOTE_P))
+                    v = [inteiro(tipo, 1, 3), inteiro(cor, 0, 99)]
+                    if v[1] >= len(CAT["tintas"]):
+                        v[1] = 0
+                    if not lote.contem_aresta(*a):
+                        raise Erro("Não cabe no seu lote.")
+                    tem = lote.paredes.get(a)
+                    if not tem or tem[0] != v[0]:
+                        custo += (pr["parede"], pr["porta"], pr["janela"])[v[0] - 1]
+                    elif tem != v:
+                        custo += pr["pintura"]
+                    lote.paredes[a] = v
+                for x, z, tipo in pisos:
+                    q = (x0 + inteiro(x, 0, LOTE_L), z0 + inteiro(z, 0, LOTE_P))
+                    if not lote.contem(*q):
+                        raise Erro("Não cabe no seu lote.")
+                    if not isinstance(tipo, str) or tipo not in CAT["pisos"]:
+                        fora += 1
+                    elif lote.pisos.get(q) != tipo:
+                        lote.pisos[q] = tipo
+                        custo += pr["piso"]
+                w.refazer()
+                for a in lote.paredes:
+                    w.conferir_muro(a)
+                passa = lambda i: isinstance(i[0], str) and CAT["objetos"].get(i[0], {}).get("passa", False)
+                for tipo, x, z, rot, cor in sorted(objetos, key=passa):
+                    c = CAT["objetos"].get(tipo) if isinstance(tipo, str) else None
+                    if not c:                                # de um mod que esta cidade não tem
+                        fora += 1
+                        continue
+                    if c.get("publico"):
+                        raise Erro("Isso não está à venda.")
+                    w.por(lote, Objeto(w.novo_id(), tipo, x0 + inteiro(x, 0, LOTE_L), z0 + inteiro(z, 0, LOTE_P),
+                                       inteiro(rot, 0, 3), lote.id, inteiro(cor, 0, 5)))
+                    custo += c["preco"]
+                w.mexer(m, -custo)
+        except Erro:
+            for quem, onde in lugares.items():
+                quem.x, quem.z, quem.y = onde
+            raise
+        for quem in lugares:                                 # só agora, com a casa pronta
+            for t in list(quem.fila):
+                self.v.cancelar(quem, t.id)
+        if fora:
+            self.v.avisar(m, f"{fora} {'item ficou' if fora == 1 else 'itens ficaram'} de fora: esta cidade não tem o mod.")
+
+    def _limpar(self, m, lote, lugares):
+        """Derruba tudo, vende os móveis e põe quem estava dentro na calçada."""
+        w = self.w
+        meus = [o for o in w.objetos.values() if o.lote == lote.id]
+        if any(o.uso for o in meus):
+            raise Erro("Alguém está usando um móvel da casa agora.")
+        for q in w.moradores.values():
+            if q.online and not q.carro and lote.contem(*q.quadrado()):
+                lugares[q] = (q.x, q.z, q.y)
+                q.x = lote.x + 2.5 + len(lugares) % 10
+                q.z, q.y = (lote.z + 17 if lote.norte else lote.z - 2) + 0.5, 0.0
+        for o in meus:
+            del w.objetos[o.id]
+            w.mexer(m, round(o.cat["preco"] * 0.7))
+        lote.paredes, lote.pisos = {}, {}

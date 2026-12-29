@@ -78,27 +78,9 @@ class Reforma(Sistema):
                 raise Erro("Alguém está usando isso agora.")
             if lado == 0 and v[0] is None and i in self.usados:
                 raise Mudou("Esse móvel já foi usado. Agora só dá para vender.")
-        valor = p["dinheiro"] if lado else -p["dinheiro"]
-        if lote.dinheiro + valor < 0 and valor < 0:
-            raise Erro("Faltam pitangas para isso.")
-        antigos = {i: w.objetos.get(i) for i in p["objetos"]}
-        try:
+        with w.obra(m, lote, conta=False):
+            w.mexer(m, p["dinheiro"] if lado else -p["dinheiro"])
             self._por(lote, p, lado)
-        except Erro:
-            lote.paredes = {k: list(v) for k, v in agora["paredes"].items()}
-            lote.pisos = agora["pisos"]
-            for i, o in antigos.items():
-                w.objetos.pop(i, None)
-                if o:
-                    w.objetos[i] = o
-            w.refazer()
-            raise
-        w.mexer(m, valor)
-        w.sujo_lotes.add(lote.id)
-        for i in p["objetos"]:
-            tem = i in w.objetos
-            (w.novos_obj if tem else w.fora_obj).add(i)
-            (w.fora_obj if tem else w.novos_obj).discard(i)
 
     def _por(self, lote, p, lado):
         w = self.w
@@ -110,14 +92,10 @@ class Reforma(Sistema):
                 else:
                     guarda[k] = list(v[lado]) if parte == "paredes" else v[lado]
         w.refazer()
-        for (o, x, z), v in p["paredes"].items():
-            lados = (x, z), ((x - 1, z) if o == "v" else (x, z - 1))
-            if v[lado] and w.bloq.get(lados[0]) is not None and w.bloq.get(lados[0]) == w.bloq.get(lados[1]):
-                raise Erro("Tem um móvel no caminho da parede.")
+        for a, v in p["paredes"].items():
+            if v[lado]:
+                w.conferir_muro(a)
         for i, v in p["objetos"].items():
             if v[lado]:
                 tipo, x, z, rot, cor, andar, est = v[lado]
-                o = Objeto(i, tipo, x, z, rot, lote.id, cor, vivos[i].est if vivos[i] else dict(est), andar)
-                w._conferir_lugar(lote, o, i)
-                w.objetos[i] = o
-                w.refazer()
+                w.por(lote, Objeto(i, tipo, x, z, rot, lote.id, cor, vivos[i].est if vivos[i] else dict(est), andar))

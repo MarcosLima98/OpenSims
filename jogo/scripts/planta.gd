@@ -1,0 +1,63 @@
+class_name Planta
+## Um pedaço de casa guardado como dados: {l, p, paredes, pisos, objetos}, com posições a partir do canto.
+## As casas prontas olham para a rua em z = p; nos lotes do outro lado da rua, giram meia volta.
+const PASTA := "user://plantas/"
+
+## Copia os quadrados de x0,z0 até x1,z1 (sem incluir o fim). Leva os móveis que cabem inteiros.
+static func copiar(d: Dictionary, objetos: Array, x0: int, z0: int, x1: int, z1: int) -> Dictionary:
+	var p := {"formato": 1, "l": x1 - x0, "p": z1 - z0, "paredes": [], "pisos": [], "objetos": []}
+	for w in d.paredes: if w[1] >= x0 and w[2] >= z0 and w[1] <= x1 - (1 if w[0] == "h" else 0) and w[2] <= z1 - (1 if w[0] == "v" else 0): p.paredes.append([w[0], w[1] - x0, w[2] - z0, w[3], w[4]])
+	for q in d.pisos: if q[0] >= x0 and q[1] >= z0 and q[0] < x1 and q[1] < z1: p.pisos.append([q[0] - x0, q[1] - z0, q[2]])
+	for o in objetos: var t := Objetos.tamanho(o.tipo, o.rot); if o.x >= x0 and o.z >= z0 and o.x + t.x <= x1 and o.z + t.y <= z1 and not Objetos.cat.objetos[o.tipo].get("publico", false): p.objetos.append([o.tipo, o.x - x0, o.z - z0, o.rot, o.cor])
+	return p
+
+static func vazia(p: Dictionary) -> bool: return not (p.paredes or p.pisos or p.objetos)
+
+## Gira um quarto de volta, no mesmo sentido em que os móveis giram.
+static func girar(p: Dictionary) -> Dictionary:
+	var r := p.duplicate(true); var w: int = p.l; r.l = p.p; r.p = p.l
+	r.paredes = p.paredes.map(func(a): return ["v", a[2], w - a[1] - 1, a[3], a[4]] if a[0] == "h" else ["h", a[2], w - a[1], a[3], a[4]])
+	r.pisos = p.pisos.map(func(q): return [q[1], w - q[0] - 1, q[2]])
+	r.objetos = p.objetos.filter(func(o): return Objetos.cat.objetos.has(o[0])).map(func(o): var t := Objetos.tamanho(o[0], int(o[3])); return [o[0], o[2], w - o[1] - int(t.x), (int(o[3]) + 1) % 4, o[4]])
+	return r
+
+static func para_lote(p: Dictionary, norte: bool) -> Dictionary: return p if norte else girar(girar(p))
+
+static func preco(p: Dictionary) -> int:
+	var c: Dictionary = Objetos.cat.precos; var r := 0
+	for a in p.paredes: r += int([0, c.parede, c.porta, c.janela][int(a[3])])
+	for o in p.objetos: r += int(Objetos.cat.objetos.get(o[0], {}).get("preco", 0))
+	return r + p.pisos.size() * int(c.piso)
+
+# ---------- arquivos ----------
+static func ler(arq: String) -> Dictionary:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(arq)) if FileAccess.file_exists(arq) else null
+	if not d is Dictionary or not d.get("paredes") is Array or not d.get("pisos") is Array or not d.get("objetos") is Array or not d.get("nome") is String: return {}
+	if not d.get("l") is float or not d.get("p") is float or d.l < 1 or d.p < 1 or d.l > 16 or d.p > 16: return {}
+	d = Rede.inteiros(d)
+	var inteiro = func(v: Variant) -> bool: return v is int
+	if not d.paredes.all(func(a): return a is Array and a.size() == 5 and a[0] in ["h", "v"] and a.slice(1).all(inteiro) and a[3] in [1, 2, 3]): return {}
+	if not d.pisos.all(func(a): return a is Array and a.size() == 3 and a[2] is String and a.slice(0, 2).all(inteiro)): return {}
+	if not d.objetos.all(func(a): return a is Array and a.size() == 5 and a[0] is String and a.slice(1).all(inteiro)): return {}
+	d["arq"] = arq; return d
+
+static func todas() -> Array:
+	var r := []
+	for pasta in ["res://plantas/", PASTA]: for f in (DirAccess.get_files_at(pasta) if DirAccess.dir_exists_absolute(pasta) else PackedStringArray()): if f.ends_with(".json"): var p := ler(pasta + f); if p: p["minha"] = pasta == PASTA; r.append(p)
+	return r
+
+static func guardar(p: Dictionary, nome: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(PASTA); var base := nome.validate_filename().to_lower().replace(" ", "_").replace(".", "_"); base = base if base else "planta"; var arq := PASTA + base + ".json"; var n := 2
+	while FileAccess.file_exists(arq): arq = PASTA + "%s_%d.json" % [base, n]; n += 1
+	var d := p.duplicate(true); d["nome"] = nome; for k in ["arq", "minha"]: d.erase(k)
+	var f := FileAccess.open(arq, FileAccess.WRITE); if f == null: return false
+	f.store_string(JSON.stringify(d)); return true
+
+## Desenho da planta visto de cima.
+class Desenho extends Control:
+	var p := {}
+	func _draw() -> void:
+		var k := minf(size.x / p.l, size.y / p.p); draw_set_transform((size - Vector2(p.l, p.p) * k) / 2, 0, Vector2(k, k)); draw_rect(Rect2(0, 0, p.l, p.p), Color("a9bd8a"))
+		for q in p.pisos: draw_rect(Rect2(q[0], q[1], 1.02, 1.02), Color(Objetos.cat.pisos.get(q[2], {"cor": "#a7a49b"}).cor).lightened(0.25))
+		for o in p.objetos: if Objetos.cat.objetos.has(o[0]): var t := Objetos.tamanho(o[0], int(o[3])); draw_rect(Rect2(o[1] + 0.12, o[2] + 0.12, t.x - 0.24, t.y - 0.24), Objetos.cor(int(o[4])) if Objetos.cat.objetos[o[0]].get("cat", "") != "jardim" else Color("5d8a4c"))
+		for a in p.paredes: var i := Vector2(a[1], a[2]); draw_line(i, i + (Vector2(1, 0) if a[0] == "h" else Vector2(0, 1)), [Color("22443c"), Color("22443c"), Color("d8a23f"), Color("7fb4c4")][int(a[3])], 0.26)

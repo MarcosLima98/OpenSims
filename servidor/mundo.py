@@ -5,6 +5,7 @@ import math
 import os
 import re
 import secrets
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import catalogo, sistemas
@@ -432,11 +433,57 @@ class Mundo:
 
     def construir(self, m, p):
         lote = self._meu_lote(m)
+        with self.obra(m, lote):
+            self._construir(m, lote, p)
+
+    @contextmanager
+    def obra(self, m, lote, conta=True):
+        """Tudo ou nada: se algo for recusado no meio, a casa e o dinheiro voltam a ser como eram.
+
+        Com conta=True, os sistemas são avisados da mudança, e ela pode ser desfeita.
+        """
         antes = self.retrato(lote)
-        self._construir(m, lote, p)
+        eram = {i: self.objetos[i] for i in antes["objetos"]}
+        try:
+            yield
+        except Erro:
+            lote.dinheiro = antes["dinheiro"]
+            lote.paredes = {k: list(v) for k, v in antes["paredes"].items()}
+            lote.pisos = antes["pisos"]
+            for i in [o.id for o in self.objetos.values() if o.lote == lote.id and o.id not in eram]:
+                del self.objetos[i]
+            for i, o in eram.items():
+                _, o.x, o.z, o.rot, o.cor, o.andar, o.est = antes["objetos"][i]
+                self.objetos[i] = o
+            self.refazer()
+            raise
+        self.refazer()
         depois = self.retrato(lote)
-        for s in self.sistemas.values():
-            s.construiu(m, lote, antes, depois)
+        if any(antes[k] != depois[k] for k in ("dinheiro", "paredes", "pisos")):
+            self.sujo_lotes.add(lote.id)
+        for i in {**antes["objetos"], **depois["objetos"]}:
+            if i not in depois["objetos"]:
+                self.novos_obj.discard(i)
+                self.fora_obj.add(i)
+            elif antes["objetos"].get(i) != depois["objetos"][i]:
+                self.fora_obj.discard(i)
+                self.novos_obj.add(i)
+        if conta:
+            for s in self.sistemas.values():
+                s.construiu(m, lote, antes, depois)
+
+    def por(self, lote, o):
+        """Põe um objeto no lote, se o lugar aceitar."""
+        self._conferir_lugar(lote, o, o.id)
+        self.objetos[o.id] = o
+        if not o.cat.get("passa"):
+            self.bloq.update(dict.fromkeys(o.quadrados(), o.id))
+
+    def conferir_muro(self, a):
+        o, x, z = a
+        q = self.bloq.get((x, z))
+        if q is not None and q == self.bloq.get((x - 1, z) if o == "v" else (x, z - 1)):
+            raise Erro("Tem um móvel no caminho da parede.")
 
     def _construir(self, m, lote, p):
         op = p.get("op")
@@ -456,12 +503,9 @@ class Mundo:
                 teste = Objeto(0, o.tipo, x, z, rot, lote.id)
                 self._conferir_lugar(lote, teste, o.id)
                 o.x, o.z, o.rot = x, z, rot
-            self.novos_obj.add(o.id)
         elif op == "vender":
             o = self._meu_objeto(m, p.get("id"))
             del self.objetos[o.id]
-            self.novos_obj.discard(o.id)
-            self.fora_obj.add(o.id)
             self.mexer(m, round(o.cat["preco"] * 0.7))
         elif op == "paredes":
             self._paredes(m, lote, p)
@@ -469,7 +513,6 @@ class Mundo:
             self._pisos(m, lote, p)
         else:
             raise Erro("Pedido inválido.")
-        self.refazer()
 
     def _paredes(self, m, lote, p):
         tipo = inteiro(p.get("tipo"), 0, 4)   # 0 derruba, 4 só pinta
@@ -494,10 +537,7 @@ class Mundo:
                     nova[a] = [atual[0], cor]
                     custo += pr["pintura"]
             elif not atual or atual[0] != tipo:
-                o, x, z = a
-                q1, q2 = (x, z), ((x - 1, z) if o == "v" else (x, z - 1))
-                if self.bloq.get(q1) is not None and self.bloq.get(q1) == self.bloq.get(q2):
-                    raise Erro("Tem um móvel no caminho da parede.")
+                self.conferir_muro(a)
                 nova[a] = [tipo, atual[1] if atual else cor]
                 custo += (pr["parede"], pr["porta"], pr["janela"])[tipo - 1]
         self.mexer(m, -custo)
@@ -506,7 +546,6 @@ class Mundo:
                 lote.paredes.pop(a)
             else:
                 lote.paredes[a] = v
-        self.sujo_lotes.add(lote.id)
 
     def _pisos(self, m, lote, p):
         tipo, lista = p.get("tipo"), p.get("lista")
@@ -530,7 +569,6 @@ class Mundo:
                 lote.pisos[q] = tipo
             else:
                 lote.pisos.pop(q, None)
-        self.sujo_lotes.add(lote.id)
 
     # ---------- retratos do estado ----------
     def lote_publico(self, l):

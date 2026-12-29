@@ -72,6 +72,15 @@ func reforma() -> void:
 	var npi2: int = j.lotes[l.id].pisos.size(); atalho(KEY_Z); ok("desfez o piso", await ate(func(): return j.lotes[l.id].pisos.size() == npi, 5)); atalho(KEY_Y); ok("refez o piso", await ate(func(): return j.lotes[l.id].pisos.size() == npi2, 5))
 	for i in 4: atalho(KEY_Z); await get_tree().create_timer(0.4).timeout
 	ok("desfez tudo", j.lotes[l.id].paredes.size() == np and j.lotes[l.id].pisos.size() == npi and j.cidade.lotes[l.id].objetos.size() == n); ok("dinheiro voltou", j.eu.dinheiro == din); await foto("w5", 5); j.obra.fechar()
+func prontas() -> void:
+	await entrar(); j.obra.abrir(); j.obra.aba = "plantas"; j.obra.pintar(); await foto("p1", 6); var l: Dictionary = j.lotes[j.eu.casa]; var pl: Parte = j.parte("plantas"); var n: int = j.cidade.lotes[l.id].objetos.size()
+	var z: int = l.z + (12 if l.norte else 2); j.obra.ferramenta({"f": "copiar", "dono": pl}); j.obra.g = Vector2(l.x + 1.5, z + 0.5); j.obra.apertar(); j.obra.g = Vector2(l.x + 2.5, z + 1.5); await foto("p2", 3); j.obra.soltar(Vector2.ZERO); ok("copiou", not pl.mao.is_empty())
+	j.obra.g = Vector2(l.x + 6.0, l.z + (15.0 if l.norte else 1.0)); if pl.mao: tecla_unica(KEY_R); await foto("p3", 4); j.obra.apertar(); j.obra.soltar(Vector2.ZERO); ok("colou", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == n + 2, 5)); await foto("p6", 3); atalho(KEY_Z); ok("desfez a cópia", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == n, 5))
+	var nome := "Teste %d" % randi(); Planta.guardar(pl._casa_atual(), nome); var minha: Array = Planta.todas().filter(func(p): return p.nome == nome); ok("guardou a casa", minha.size() == 1 and minha[0].objetos.size() == n)
+	var pr: Dictionary = Planta.todas().filter(func(p): return p.nome == "Quintal")[0]; pl.ver(pr); await foto("p4", 4); ui_fecha(); pl.trocar(pr); ok("trocou de casa", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == pr.objetos.size(), 6)); await foto("p5", 10)
+	pl.trocar(minha[0]); ok("voltou à casa guardada", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == n, 6)); DirAccess.remove_absolute(ProjectSettings.globalize_path(minha[0].arq)); atalho(KEY_Z); ok("desfez a troca", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == pr.objetos.size(), 6)); j.obra.fechar()
+func ui_fecha() -> void: j.ui.fechar_janela()
+func tecla_unica(k: Key) -> void: for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = ap; Input.parse_input_event(e)
 func atalho(k: Key) -> void:
 	for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.ctrl_pressed = true; e.pressed = ap; Input.parse_input_event(e)
 

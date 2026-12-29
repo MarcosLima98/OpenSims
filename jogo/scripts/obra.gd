@@ -16,9 +16,10 @@ func abrir() -> void:
 func fechar() -> void:
 	if not ativa: return
 	ativa = false; f = {}; ui.fila.visible = true; if ui.obra: ui.obra.queue_free(); ui.obra = null
-	_fantasma(""); marcas.multimesh.instance_count = 0; _esconder(0)
+	_fantasma(""); marcas.multimesh.instance_count = 0; _esconder(0); for p in jogo.partes: p.obra_fechou()
 
 func ferramenta(x: Dictionary) -> void:
+	if x.has("agora"): x.agora.call(); return
 	_esconder(0)
 	f = x
 	ini = Vector2.INF
@@ -32,7 +33,8 @@ func _esconder(id: int) -> void:
 
 func pintar() -> void:
 	var cat: Dictionary = jogo.cat; for c in abas_h.get_children() + itens.get_children(): c.queue_free()
-	var abas: Dictionary = cat.categorias.merged({"estrutura": "Paredes", "pisos": "Pisos"}); for k in abas: abas_h.add_child(ui.ficha(abas[k], k == aba, func(): aba = k; ferramenta({})))
+	var abas: Dictionary = cat.categorias.merged({"estrutura": "Paredes", "pisos": "Pisos"}); for p in jogo.partes: if p.aba_obra: abas[str(p.name)] = p.aba_obra
+	for k in abas: abas_h.add_child(ui.ficha(abas[k], k == aba, func(): aba = k; ferramenta({})))
 	jogo.parte("reforma").botoes(abas_h); abas_h.add_child(ui.ficha("Concluir", false, func(): fechar()))
 	var item = func(nome: String, preco: Variant, liga: bool, vis: Control, x: Dictionary):
 		var b = Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(98, 112); b.pressed.connect(func(): ferramenta({} if liga else x)); for e in ["normal", "hover", "pressed"]: var s = ui._fundo(); s.bg_color = Color("cfe0cf") if liga else Color("f1e7d0") if e == "normal" else Color("e8dabb"); s.set_border_width_all(3 if liga else 0); s.border_color = Tela.JADE; b.add_theme_stylebox_override(e, s)
@@ -48,6 +50,7 @@ func pintar() -> void:
 	elif aba == "pisos":
 		for k in cat.pisos: item.call(cat.pisos[k].nome, P.piso, f.get("piso", "") == k, am.call(Color(cat.pisos[k].cor)), {"f": "piso", "piso": k})
 		item.call("Tirar piso", null, f.get("f") == "piso" and f.piso == "", am.call(Color("7f9a4c")), {"f": "piso", "piso": ""}); dica.text = "Arraste para cobrir uma área."
+	elif not aba in cat.categorias: dica.text = jogo.parte(aba).obra_itens(item)
 	else:
 		for k in cat.objetos: var o: Dictionary = cat.objetos[k]; if o.get("cat", "") == aba and not o.get("publico", false): item.call(o.nome, o.preco, f.get("tipo", "") == k and not f.has("mover"), _foto(k), {"f": "por", "tipo": k})
 		if f.get("f") == "por": dica.text = "Clique para colocar. R gira, C troca a cor, Esc larga."
@@ -95,7 +98,8 @@ func _process(_dt: float) -> void:
 	if not ativa: return
 	var mm = marcas.multimesh; var ts = []; var m: StandardMaterial3D = marcas.material_override; m.albedo_color = Color(0.4, 0.75, 0.45, 0.45)
 	if f and g != Vector2.INF:
-		if f.f == "por":
+		if f.has("dono"): _fantasma(""); ts = f.dono.obra_marcas(m)
+		elif f.f == "por":
 			_fantasma("%s|%d|%s" % [f.tipo, cor, f.get("mover", 0)]); var c = _canto(); var t = Objetos.tamanho(f.tipo, rot); fantasma.transform = Objetos.lugar(f.tipo, c.x, c.y, rot); fantasma.position.y = 0.06; var ok = _cabe(c); if not ok: m.albedo_color = Color(0.85, 0.25, 0.18, 0.5)
 			ts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(t.x, 0.02, t.y)), Vector3(c.x + t.x / 2, 0.075, c.y + t.y / 2)))
 		else:
@@ -112,6 +116,7 @@ func apertar() -> void: ini = g; pega = []
 func soltar(px: Vector2) -> void:
 	if not f: return _escolher(px)
 	if g == Vector2.INF: return
+	if f.has("dono"): f.dono.obra_soltar(); ini = Vector2.INF; pega = []; return
 	match f.f:
 		"por":
 			var c = _canto(); if not _cabe(c): jogo.som("nao"); return

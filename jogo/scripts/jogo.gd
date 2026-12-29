@@ -337,8 +337,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if obra.ativa: obra.soltar(ev.position)
 				else: clicar(ev.position)
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
-		if obra.ativa and ev.keycode in [KEY_R, KEY_C, KEY_ESCAPE]: obra.tecla(ev.keycode); return
 		for p in partes: if p.tecla(ev): return
+		if obra.ativa and ev.keycode in [KEY_R, KEY_C, KEY_ESCAPE]: obra.tecla(ev.keycode); return
 		match ev.keycode:
 			KEY_TAB: _quer("fora", null)
 			KEY_ESCAPE:
