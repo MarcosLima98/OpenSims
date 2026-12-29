@@ -27,7 +27,7 @@ O [roadmap](../README.md#roadmap) inteiro, dividido entre duas pessoas, cada uma
 
 O jogo não muda para quem joga, e as cidades já salvas continuam abrindo. O bloco termina quando os testes passam nos dois sistemas e vocês jogam juntos, cada um no seu computador.
 
-## Blocos 1 a 3: ao mesmo tempo
+## Blocos 1 a 4: ao mesmo tempo
 
 As etapas de cada bloco seguem a ordem da lista.
 
@@ -60,15 +60,28 @@ As etapas de cada bloco seguem a ordem da lista.
 |---|---|
 | Animais de estimação e fauna | Senha, expulsar, silenciar e bloquear |
 | Viagens e editor de cidades | Servidores com dezenas de jogadores |
-| Atividades em grupo: festas, shows e eventos | Famílias, casas e carros compartilhados, com permissões |
-| Biblioteca de mods, com avaliação e denúncia | Lista de cidades, convites, amigos e voz por proximidade |
+| Atividades em grupo: festas, shows e eventos | Famílias, casas, negócios e carros compartilhados, com permissões |
+| Biblioteca de mods, com avaliação, denúncia e atualização | Lista de cidades, convites, amigos e voz por proximidade |
 | Tutorial, controles, tamanho de texto e daltonismo | Acordo sobre a passagem do tempo quando alguém está fora |
 
 **Antes de abrir uma cidade a desconhecidos**, a primeira etapa de Gente no Bloco 3 precisa estar pronta.
 
-### Acabamento
+### Bloco 4: acabamento
 
-O nível AAA vale em todos os blocos, cada frente na sua parte. Ele depende também de pessoas: direção de arte, trilha gravada, animação, revisão dos textos e sessões com jogadores. Código sozinho não chega lá.
+Cada frente já cuida do acabamento do que faz nos blocos anteriores. Este bloco fecha o que falta para o nível AAA.
+
+| Casa | Gente |
+|---|---|
+| Luz indireta, reflexos, materiais e detalhes de perto | Rostos expressivos e olhar que acompanha |
+| Visual da interface, ícones próprios e gamepad | Roupa e cabelo que se movem, sem partes atravessando |
+| Efeitos sonoros e ambiente de cada lugar | Gestos para cada ação, mãos que tocam os objetos e jeito de andar |
+| Lugar da trilha no jogo | Língua inventada e falas dos moradores |
+| Desempenho dos gráficos e abertura da cidade em menos de 5 segundos | Desempenho do servidor e da conexão |
+| Roteiro e tradução dos textos da Casa | Roteiro e tradução dos textos da Gente |
+
+**Dos dois:** o guia visual, que precisa ficar pronto antes do Bloco 1 para tudo combinar, e as sessões com jogadores no fim de cada bloco.
+
+**Precisa de pessoas:** a trilha gravada por músicos, a revisão dos textos e das traduções, a direção de arte e os testes com jogadores. Código sozinho não chega lá.
 
 ## Como avançar rápido sem quebrar
 

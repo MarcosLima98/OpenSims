@@ -11,7 +11,7 @@ Regras:
 - Se não souber em qual frente a pessoa está, Casa ou Gente, pergunte.
 - Nunca trabalhe direto no `main`. Atualize o `main` e crie um ramo por etapa.
 - Pode seguir por várias etapas do bloco, na ordem, juntando cada uma antes de começar a próxima. No fim do bloco, pare e peça para as duas pessoas jogarem.
-- Não comece os blocos 1 a 3 antes de o Bloco 0 estar no `main`.
+- Não comece os blocos 1 a 4 antes de o Bloco 0 estar no `main`.
 - Se a etapa pedir um arquivo da outra frente, avise a pessoa antes de mexer.
 - Não reformate nem reorganize código que a tarefa não pede.
 - Rode os testes antes de enviar. Se algo falhar ou não puder ser testado, diga.
