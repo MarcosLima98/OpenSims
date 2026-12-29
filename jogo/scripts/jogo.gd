@@ -207,7 +207,7 @@ func _voltou(d: Dictionary) -> void:
 	rede.dentro(); vez = str(d.get("vez", "")); minuto = d.minuto; for p in partes: p.saiu()
 	for g in gente.values(): g.no.queue_free()
 	for c in carros.values(): c.no.queue_free()
-	gente.clear(); carros.clear(); voce = d.voce; ui.voce = voce; ui.pedir_resposta(null); var tem := {}; for o in d.objetos: tem[int(o[0])] = true
+	gente.clear(); carros.clear(); var era: int = voce; voce = d.voce; ui.voce = voce; ui.pedir_resposta(null); var tem := {}; for o in d.objetos: tem[int(o[0])] = true
 	for i in cidade.de_objeto.keys(): if not tem.has(i): cidade.tirar(i)
 	for l in d.lotes: if lotes.get(int(l.id)) != l: _lote(l)
 	for o in d.objetos: cidade.objeto(o)
@@ -216,6 +216,7 @@ func _voltou(d: Dictionary) -> void:
 	for p in d.pos: gente[p[0]].no.posicao(p)
 	ui.nome.text = gente[voce].nome; for p in partes: p.entrou(d.sis.get(p.sistema))
 	_eu(d.eu); caido = false; parte("conexao").voltou(); ui.aviso("Você voltou para a cidade.")
+	if era != voce and gente.has(era): rede.enviar({"t": "controlar", "id": era})      # estava com outra pessoa da família
 
 func _trocar_aparencia() -> void: var ap: Dictionary = gente[voce].no.ap.duplicate(); reapresentar = true; ui.criacao(ap, gente[voce].nome); foco = gente[voce].no.position + Vector3(0, 1, 0); por_fora = true; dist = 4.5; incl = 0.12; giro = gente[voce].no.rotation.y - 0.1; seguir = false
 
