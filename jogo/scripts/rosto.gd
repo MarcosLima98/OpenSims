@@ -3,7 +3,7 @@ class_name Rosto
 ## Roda uma vez por corpo e guarda o resultado; os arquivos .glb não mudam.
 const PARTES := ["rosto", "olhos", "cilios", "sobrancelha", "dentes"]
 const OLHO := 1.16          # quanto o olho cresce
-const ABRE := [0.06, 0.34]  # quanto a pálpebra sobe, em piscadas; o segundo é dos homens jovens, que vêm de olho quase fechado
+const ABRE := [0.02, 0.26]  # quanto a pálpebra sobe, em piscadas; o segundo é dos homens jovens, que vêm de olho quase fechado
 const TESTA := [0.12, 0.6]  # quanto a sobrancelha sobe
 const REPOUSO := 0.3        # sorriso de quem não está fazendo nada
 const RISO := 1.35          # força do sorriso cheio
@@ -15,7 +15,7 @@ static var _feitos := {}
 static func feicoes(malhas: Dictionary, semente: int) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = semente * 7919 + 17
 	for f: String in FEICOES:
-		var v := clampf(r.randfn(0.0, 0.7), -0.45 if f == "queixo_longo" else -1.0, 1.0)
+		var v := clampf(r.randfn(0.0, 0.5), -0.35 if f in ["queixo_longo", "nariz_grande"] else -0.8, 0.8)
 		for n: String in PARTES:
 			if not malhas.has(n): continue
 			var i: MeshInstance3D = malhas[n]; var k := i.find_blend_shape_by_name(f); if k >= 0: i.set_blend_shape_value(k, v)
@@ -80,7 +80,7 @@ static func _malha(m: ArrayMesh, centros: Array, nome: String, b: int, q: Dictio
 			p -= ds[qual.piscar] * ABRE[b]; ds[qual.piscar] *= 1.0 + ABRE[b]
 			p += ds[qual.sorrir] * REPOUSO; n += dns[qual.sorrir] * REPOUSO
 			var cima := smoothstep(alt + raio * 0.6, alt + raio * 1.3, v.y); p += ds[qual.surpresa] * TESTA[b] * cima
-			if b == 1: p.y += raio * 0.3 * cima * (1.0 - smoothstep(raio * 0.8, raio * 2.2, absf(v.x))) * (1.0 - smoothstep(alt + raio * 3.0, alt + raio * 4.5, v.y))      # abranda a testa franzida
+			p.y += raio * [0.16, 0.62][b] * cima * (1.0 - smoothstep(raio * 0.8, raio * 2.2, absf(v.x))) * (1.0 - smoothstep(alt + raio * 3.0, alt + raio * 4.5, v.y))      # abranda a testa franzida
 			ds[qual.sorrir] *= RISO; dns[qual.sorrir] *= RISO
 		if absoluto: for k in fv.size(): fv[k][i] = p
 		if nome == "olhos" or v.z > q.fundo:

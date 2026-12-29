@@ -200,5 +200,5 @@ func rostos() -> void:
 	for g in 2:                                    # só as feições mudam
 		for k in 16:
 			var m: Morador = fila[k]; m.position.z = 2.3 if k < 8 else 40.0
-			if k < 8: m.vestir({"base": g, "corpo": 1, "cabelo": 5, "roupa": 0, "acess": 0, "pele": "#b98058", "corcabelo": "#2e1a12", "corroupa": "#3f7467", "corbaixo": "#39424f", "fase": "jovem", "rosto": 100 + k * 77}); m.position.y = 1.62 - m.esq.get_bone_global_rest(m.esq.find_bone("Head")).origin.y; m.tocar("Idle", 0); m.anim.seek(0.1, true); m.anim.pause()
+			if k < 8: m.vestir({"base": g, "corpo": 1, "cabelo": [4, 0][g], "roupa": 0, "acess": 0, "pele": "#b98058", "corcabelo": "#2e1a12", "corroupa": "#3f7467", "corbaixo": "#39424f", "fase": "jovem", "rosto": 100 + k * 77}); m.position.y = 1.62 - m.esq.get_bone_global_rest(m.esq.find_bone("Head")).origin.y; m.tocar("Idle", 0); m.anim.seek(0.1, true); m.anim.pause()
 		await get_tree().create_timer(0.4).timeout; await foto("ro_feicoes%d" % g, 4)
