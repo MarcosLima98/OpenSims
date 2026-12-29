@@ -26,7 +26,7 @@ OPENSIM_MUNDO=/tmp/teste.json OPENSIM_PORTA=8461 OPENSIM_FICHA=nova ./jogar.sh
    ```bash
    python3 -m unittest discover -s testes -t .
    ```
-   Se mexeu no jogo em Godot, rode também um roteiro, como `testes/tela.sh cliques`. Ele joga sozinho em uma tela à parte e precisa de `gnome-shell` e `dbus-run-session`. Outros: `poses`, `painel_e_trabalho`, `volante`, `reforma`, `noite`, `inicio`, `medir` e `queda`, que precisa de `testes/queda.py`.
+   Se mexeu no jogo em Godot, rode também um roteiro, como `testes/tela.sh cliques`. Ele joga sozinho em uma tela à parte e precisa de `gnome-shell` e `dbus-run-session`. Outros: `poses`, `painel_e_trabalho`, `volante`, `reforma`, `noite`, `inicio`, `rostos`, `medir` e `queda`, que precisa de `testes/queda.py`.
 4. Abra um pull request explicando o que muda para quem joga. O GitHub roda os testes em Linux e Windows. Se for algo visual, mostre antes e depois.
 
 ## O que não abrimos mão

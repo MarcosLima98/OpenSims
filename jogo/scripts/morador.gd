@@ -28,6 +28,7 @@ func vestir(a: Dictionary) -> void:
 		var n = String(i.name)
 		if not n in mostra: i.queue_free(); continue
 		malhas[n] = i; i.material_override = _material(n.get_slice("_", 0), b, r)
+	Rosto.ajustar(malhas, corpo.scene_file_path)
 	_acessorio()
 	for n in ["Interact", "Farm_Harvest", "Punch_Jab"]: anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	tocar("Idle", 0.0)
