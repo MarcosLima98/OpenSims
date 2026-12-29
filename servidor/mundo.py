@@ -231,7 +231,7 @@ class Morador:
 
     def publico(self):
         return {"id": self.id, "nome": self.nome, "ap": self.ap, "npc": self.npc, "casa": self.casa, "dono": self.dono,
-                "fase": self.fase}
+                "fase": self.fase, "tracos": self.tracos}
 
     def humor(self):
         v = list(self.nec.values())
