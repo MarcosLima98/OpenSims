@@ -35,6 +35,10 @@ Em **Menu**, dentro do jogo, estão os comandos e a qualidade gráfica (leve, m�
 
 ### No Windows
 
+Para só jogar, há um pacote pronto, sem instalar Python nem Godot: extraia o zip e abra `OpenSim.exe`. Ele é montado pelo GitHub em **Actions → Pacote para Windows**, ou no seu computador com `python pipeline/pacote_windows.py --baixar`.
+
+Para rodar o projeto e mexer nele:
+
 Testado no Windows 11. Precisa do [Python 3.11 ou mais novo](https://www.python.org/downloads/windows/) e do [Godot 4.8 para Windows](https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip).
 
 1. Crie a pasta `ferramentas\godot` dentro do projeto e extraia o zip do Godot nela.

@@ -8,7 +8,7 @@ var partes: Array[Parte] = []
 const PORTA := 8420; const PORTA_VISITA := 8421
 
 func _ready() -> void:
-	raiz_py = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); _preparar_python(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
+	raiz_py = _raiz(); _preparar_python(); ajuste.load("user://ajustes.cfg"); qualidade = ajuste.get_value("video", "qualidade", 1); som_ligado = ajuste.get_value("som", "ligado", true)
 	add_child(cam); cam.fov = 38; cam.near = 0.12; cam.far = 700; _luz(); _sons(); add_child(rede); partes = Parte.todas(); for p in partes: p.jogo = self; p.ui = ui; add_child(p)
 	ui.partes = partes; add_child(ui); obra.jogo = self; obra.ui = ui; add_child(obra); _aro(); _qualidade()
 	rede.chegou.connect(_chegou); rede.catalogo.connect(_catalogo); rede.caiu.connect(_caiu); ui.quer.connect(_quer); ui.escolheu.connect(func(a): if a.has("faz"): a.faz.call(); som("clique"))
@@ -54,6 +54,11 @@ func _misturar(dt: float) -> void:
 # ---------- servidor ----------
 var no_windows := OS.get_name() == "Windows"; var programa_py := "/usr/bin/env"; var inicio_py := PackedStringArray(); var aviso_parar := ""
 
+## No pacote pronto, o servidor fica ao lado do programa. No projeto, fica ao lado da pasta jogo.
+func _raiz() -> String:
+	var junto := OS.get_executable_path().get_base_dir(); if DirAccess.dir_exists_absolute(junto.path_join("servidor")): return junto
+	return ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+
 ## No Linux, o env entra na pasta do projeto e chama o python3. No Windows não há env: o Python é procurado, e a pasta vai por PYTHONPATH.
 func _preparar_python() -> void:
 	if not no_windows: inicio_py = PackedStringArray(["-C", raiz_py, "python3"]); return
@@ -61,6 +66,7 @@ func _preparar_python() -> void:
 
 func _achar_python() -> String:
 	if OS.has_environment("OPENSIM_PYTHON"): return OS.get_environment("OPENSIM_PYTHON")
+	var junto := raiz_py.path_join("python/python.exe"); if FileAccess.file_exists(junto): return junto
 	var melhor := ""; var versao := 10
 	for base: String in [OS.get_environment("LOCALAPPDATA").path_join("Programs/Python"), OS.get_environment("ProgramFiles")]:
 		for d in DirAccess.get_directories_at(base):

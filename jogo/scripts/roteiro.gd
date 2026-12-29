@@ -157,6 +157,10 @@ func curvas() -> void:
 	risca.call("curva", Vector2(11, 2), Vector2(13, 4)); await foto("k3", 4); j.obra.ferramenta({"f": "mureta", "cor": 1}); risca.call("mureta", Vector2(1, 11), Vector2(3, 13)); j.obra.soltar(Vector2.ZERO); risca.call("cerca", Vector2(3, 13), Vector2(5, 15)); j.obra.soltar(Vector2.ZERO)
 	j.rede.enviar({"t": "construir", "op": "paredes", "tipo": 5, "cor": 0, "lista": [["c41", x + 13, z + 11]]}); await get_tree().create_timer(0.6).timeout; j.obra.ferramenta({}); await foto("k4", 10); j.obra.g = Vector2(x + 10.2, z + 10.2); ok("acha a curva", j.obra._perto(j.obra.g)[0] == "c30"); j.obra.fechar()
 	var P := Planta.casa(L); ok("gira a planta", Planta.girar(Planta.girar(Planta.girar(Planta.girar(P)))).paredes.map(str).all(func(w): return w in P.paredes.map(str))); j.por_fora = true; ver(x + 7, z + 8, 20, 0.45, gira, 2.0); await foto("k5", 12); ver(x + 7, z + 8, 20, 0.35, gira + 0.8, 2.0); await foto("k6", 12)
+## Prova do pacote pronto: abre como quem clica, sem precisar de placa de vídeo.
+func pacote() -> void:
+	print("PYTHON ", j.programa_py, " RAIZ ", j.raiz_py); await get_tree().create_timer(1.0).timeout; j._quer("abrir", false); ok("abriu a cidade", await ate(func(): return j.rede.ligado and not j.cat.is_empty(), 60)); await get_tree().create_timer(2.0).timeout
+	ok("achou as casas prontas", Planta.todas().size() >= 3); ok("achou as partes", j.partes.size() >= 8)
 func ui_fecha() -> void: j.ui.fechar_janela()
 func tecla_unica(k: Key) -> void: for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = ap; Input.parse_input_event(e)
 func atalho(k: Key) -> void:
