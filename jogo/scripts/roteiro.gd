@@ -168,6 +168,9 @@ func inicio() -> void:
 		await foto("inicio%d" % q, 3)
 	j._quer("abrir", false); ok("abriu a cidade", await ate(func(): return j.ui.tela_cria != null or j.na_cidade, 30))
 	if not j.na_cidade:
+		var bt: Array = j.ui.tela_cria.find_children("*", "Button", true, false).filter(func(b): return b.text == "Outro rosto"); var jeito := func() -> Array: var r: MeshInstance3D = j.previa.malhas.rosto; return Rosto.FEICOES.map(func(f): return r.get_blend_shape_value(r.find_blend_shape_by_name(f)))
+		var era: Array = jeito.call(); if bt: bt[0].pressed.emit()
+		await get_tree().create_timer(0.3).timeout; ok("Outro rosto muda as feições", bt.size() == 1 and jeito.call() != era)
 		await foto("criacao", 6); j._voltar(""); ok("voltou da criação sem deixar ninguém parado", j.previa == null and j.cenario.turma.all(func(n): return n.visible)); await foto("volta", 4)
 		j._quer("abrir", false); await ate(func(): return j.ui.tela_cria != null, 30); j.rede.enviar({"t": "criar", "nome": "Jurema Teste", "ap": {"base": 0, "corpo": 0, "cabelo": 7, "roupa": 2, "acess": 1, "pele": "#b98058", "corcabelo": "#4a2b1b", "corroupa": "#3f7467", "corbaixo": "#5f638f"}, "tracos": ["criativo", "sociavel"]})
 	ok("entrou na cidade", await ate(func(): return j.na_cidade, 30)); ok("a cena inicial saiu", j.cenario == null); await foto("cidade", 6)
