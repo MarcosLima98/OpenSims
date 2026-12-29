@@ -1,0 +1,59 @@
+name: Pacote para Windows
+# Monta o zip pronto para jogar e prova que ele abre. O zip fica em "Artifacts", na página da execução.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+    paths:
+      - pipeline/pacote_windows.py
+      - jogo/export_presets.cfg
+      - jogo/scripts/roteiro.gd
+      - opensim.py
+      - .github/workflows/pacote-windows.yml
+permissions:
+  contents: read
+concurrency:
+  group: pacote-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Baixar o Godot
+        run: |
+          curl -fsSLo godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip
+          mkdir -p ferramentas/godot && python -m zipfile -e godot.zip ferramentas/godot
+          mv ferramentas/godot/Godot_v4.8-stable_win64.exe ferramentas/godot/godot.exe
+          mv ferramentas/godot/Godot_v4.8-stable_win64_console.exe ferramentas/godot/godot_console.exe
+      - name: Preparar a arte
+        run: ferramentas/godot/godot_console.exe --headless --path jogo --import
+      - name: Montar
+        run: python -X utf8 pipeline/pacote_windows.py --baixar
+      - name: Abrir como quem baixou
+        run: |
+          mkdir -p "$RUNNER_TEMP/Meus Jogos" && python -m zipfile -e pacote/OpenSim-windows.zip "$RUNNER_TEMP/Meus Jogos"
+          cd "$RUNNER_TEMP/Meus Jogos/OpenSim"
+          ROTEIRO=pacote timeout 120 ./OpenSim.exe --headless 2>&1 | tee "$RUNNER_TEMP/log.txt" || true
+          python -X utf8 - "$RUNNER_TEMP/log.txt" <<'P'
+          import sys
+          t = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+          for quer in ("ROTEIRO fim, erros: 0", "OpenSim/python/python.exe"):
+              if quer not in t:
+                  sys.exit(f"Faltou no registro: {quer}")
+          print("O pacote abre.")
+          P
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenSim-windows
+          path: pacote/OpenSim-windows.zip
+          compression-level: 0
+          retention-days: 30

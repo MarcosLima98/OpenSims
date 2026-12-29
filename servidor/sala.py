@@ -5,7 +5,7 @@ import logging
 import secrets
 import time
 
-from .mundo import Erro, inteiro, limpar_texto
+from .mundo import Erro, grade_z, inteiro, limpar_texto
 from .vida import Vida, painel
 from .web import Fechado
 
@@ -99,7 +99,8 @@ class Sala:
             for x in familia:
                 self.v.sair(x)
         for x in familia:
-            if not w.livre(*x.quadrado()):
+            lote = w.lote_em(*x.quadrado())
+            if not w.livre(*x.quadrado()) or x.andar and not (lote and w.tem_escada(lote, x.andar)):
                 w.por_na_calcada(x)
             x.online, x.y, x.ocioso, x.guiado = True, 0.0, 0.0, x is m
             self.todos(["mor", x.publico()])
@@ -139,7 +140,7 @@ class Sala:
         t, v, w = p.get("t"), self.v, self.w
         if t == "ping":
             return
-        if t in ("construir", "carro", "emprego"):
+        if t in ("construir", "carro", "emprego") or isinstance(t, str) and t in w.pedidos:
             w.permite(m, t)
         if t == "acao":
             tipo = p.get("tipo")
@@ -147,7 +148,7 @@ class Sala:
                 raise Erro("Pedido inválido.")
             v.pedir(m, tipo, p.get("acao"), p.get("alvo"))
         elif t == "andar":
-            v.pedir(m, "andar", destino=(inteiro(p.get("x"), 0, 999), inteiro(p.get("z"), 0, 999)))
+            v.pedir(m, "andar", destino=(inteiro(p.get("x"), 0, 999), grade_z(p.get("z"), 0, 999)))
         elif t == "cancelar":
             if m.trab and any(x.id == p.get("id") and x.tipo == "trabalho" for x in m.fila):
                 m.trab["dispensa"] = m.trab["dia"]       # não volta sozinho ao trabalho hoje

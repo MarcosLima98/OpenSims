@@ -64,11 +64,108 @@ func volante() -> void:
 	tecla(KEY_W, true); await get_tree().create_timer(0.4).timeout; var a := Vector2(c.x, c.z); await get_tree().create_timer(1.8).timeout; var v: float = c.vel; print("MEDE vel ", v, " rot ", c.rot, " andou ", a.distance_to(Vector2(c.x, c.z))); await foto("v3", 2); tecla(KEY_W, false); ok("andou para a frente", v > 3); tecla(KEY_SPACE, true); await get_tree().create_timer(1.6).timeout; tecla(KEY_SPACE, false); print("MEDE pos ", c.x, " ", c.z, " tanque ", j.eu.tanques); j.rede.enviar({"t": "sair_carro"}); ok("saiu do carro", await ate(func(): return j.eu.carro == null, 5))
 
 func reforma() -> void:
-	await entrar(); j.obra.abrir(); ok("abriu a reforma", j.obra.ativa); var l: Dictionary = j.lotes[j.eu.casa]; await foto("w1", 8); var n: int = j.cidade.lotes[l.id].objetos.size(); var norte: bool = l.norte
+	await entrar(); j.obra.abrir(); ok("abriu a reforma", j.obra.ativa); var l: Dictionary = j.lotes[j.eu.casa]; await foto("w1", 8); var n: int = j.cidade.lotes[l.id].objetos.size(); var norte: bool = l.norte; var din = j.eu.dinheiro
 	j.obra.aba = "jardim"; j.obra.ferramenta({"f": "por", "tipo": "banco"}); var z: float = l.z + (14.0 if norte else 1.0); j.obra.g = Vector2(l.x + 5.0, z + 0.5); await foto("w2", 4); j.obra.soltar(Vector2.ZERO); ok("comprou um banco", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == n + 1, 5))
 	var np: int = l.paredes.size(); j.obra.aba = "estrutura"; j.obra.ferramenta({"f": "parede"}); j.obra.g = Vector2(l.x + 1, z - 1); j.obra.apertar(); j.obra.g = Vector2(l.x + 1, z + 1); j.obra.soltar(Vector2.ZERO); ok("ergueu parede", await ate(func(): return j.lotes[l.id].paredes.size() == np + 2, 5))
 	j.obra.ferramenta({"f": "pintar", "cor": 3}); var a: Array = l.paredes[0]; j.obra.g = Vector2(a[1] + (0.5 if a[0] == "h" else 0.0), a[2] + (0.5 if a[0] == "v" else 0.0)); j.obra.apertar(); await foto("w3", 4); j.obra.soltar(Vector2.ZERO); ok("pintou", await ate(func(): return j.lotes[l.id].paredes.any(func(p): return p[0] == a[0] and p[1] == a[1] and p[2] == a[2] and p[4] == 3), 5))
-	j.obra.aba = "pisos"; j.obra.ferramenta({"f": "piso", "piso": "pedra"}); var npi: int = l.pisos.size(); j.obra.g = Vector2(l.x + 9.5, z + 0.5); j.obra.apertar(); j.obra.g = Vector2(l.x + 11.5, z + 1.5); j.obra.soltar(Vector2.ZERO); ok("colocou piso", await ate(func(): return j.lotes[l.id].pisos.size() > npi, 5)); await foto("w4", 5); j.obra.fechar()
+	j.obra.aba = "pisos"; j.obra.ferramenta({"f": "piso", "piso": "pedra"}); var npi: int = l.pisos.size(); j.obra.g = Vector2(l.x + 9.5, z + 0.5); j.obra.apertar(); j.obra.g = Vector2(l.x + 11.5, z + 1.5); j.obra.soltar(Vector2.ZERO); ok("colocou piso", await ate(func(): return j.lotes[l.id].pisos.size() > npi, 5)); await foto("w4", 5)
+	var npi2: int = j.lotes[l.id].pisos.size(); atalho(KEY_Z); ok("desfez o piso", await ate(func(): return j.lotes[l.id].pisos.size() == npi, 5)); atalho(KEY_Y); ok("refez o piso", await ate(func(): return j.lotes[l.id].pisos.size() == npi2, 5))
+	for i in 4: atalho(KEY_Z); await get_tree().create_timer(0.4).timeout
+	ok("desfez tudo", j.lotes[l.id].paredes.size() == np and j.lotes[l.id].pisos.size() == npi and j.cidade.lotes[l.id].objetos.size() == n); ok("dinheiro voltou", j.eu.dinheiro == din); await foto("w5", 5); j.obra.fechar()
+func prontas() -> void:
+	await entrar(); j.obra.abrir(); j.obra.aba = "plantas"; j.obra.pintar(); await foto("p1", 6); var l: Dictionary = j.lotes[j.eu.casa]; var pl: Parte = j.parte("plantas"); var n: int = j.cidade.lotes[l.id].objetos.size()
+	var z: int = l.z + (12 if l.norte else 2); j.obra.ferramenta({"f": "copiar", "dono": pl}); j.obra.g = Vector2(l.x + 1.5, z + 0.5); j.obra.apertar(); j.obra.g = Vector2(l.x + 2.5, z + 1.5); await foto("p2", 3); j.obra.soltar(Vector2.ZERO); ok("copiou", not pl.mao.is_empty())
+	j.obra.g = Vector2(l.x + 6.0, l.z + (15.0 if l.norte else 1.0)); if pl.mao: tecla_unica(KEY_R); await foto("p3", 4); j.obra.apertar(); j.obra.soltar(Vector2.ZERO); ok("colou", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == n + 2, 5)); await foto("p6", 3); atalho(KEY_Z); ok("desfez a cópia", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == n, 5))
+	var nome := "Teste %d" % randi(); Planta.guardar(pl._casa_atual(), nome); var minha: Array = Planta.todas().filter(func(p): return p.nome == nome); ok("guardou a casa", minha.size() == 1 and minha[0].objetos.size() == n)
+	var pr: Dictionary = Planta.todas().filter(func(p): return p.nome == "Quintal")[0]; pl.ver(pr); await foto("p4", 4); ui_fecha(); pl.trocar(pr); ok("trocou de casa", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == pr.objetos.size(), 6)); await foto("p5", 10)
+	pl.trocar(minha[0]); ok("voltou à casa guardada", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == n, 6)); DirAccess.remove_absolute(ProjectSettings.globalize_path(minha[0].arq)); atalho(KEY_Z); ok("desfez a troca", await ate(func(): return j.cidade.lotes[l.id].objetos.size() == pr.objetos.size(), 6)); j.obra.fechar()
+func cuidados() -> void:
+	await entrar(); j.ui._aba("Casa"); var l: Dictionary = j.lotes[j.eu.casa]; var os: Dictionary = j.cidade.lotes[l.id].objetos; await ate(func(): return j.eu.sis.contas != null, 3); await foto("k1", 8)
+	ok("veio com fogo, sujeira e defeito", ["fogo", "sujeira"].all(func(t): return os.values().any(func(o): return o.tipo == t)) and os.values().any(func(o): return o.est == "quebrado"))
+	var alvo := func(t: String) -> Dictionary: var r := os.values().filter(func(o): return o.tipo == t); return r[0] if r else {}
+	var f: Dictionary = alvo.call("fogo"); ver(f.x - 2.0, f.z - 0.5, 9, 0.85); await get_tree().create_timer(1.0).timeout; await foto("k2", 6); j.seguir = false
+	j.rede.enviar({"t": "pagar_conta"}); ok("pagou a conta", await ate(func(): return j.eu.sis.contas.divida == 0 and not j.eu.sis.contas.cortada, 5)); j.rede.enviar({"t": "faxina"}); ok("chamou a faxina", await ate(func(): return j.eu.sis.limpeza.vindo, 5))
+	for i in 12:
+		f = alvo.call("fogo"); if f.is_empty(): break
+		var fid: int = f.id; j.rede.enviar({"t": "acao", "tipo": "obj", "acao": "apagar", "alvo": fid}); await ate(func(): return not os.has(fid), 12)
+	ok("apagou o fogo", await ate(func(): return alvo.call("fogo").is_empty() and not j.eu.sis.perigos.fogo, 4))
+	ok("faxina limpou", await ate(func(): return alvo.call("sujeira").is_empty(), 30)); var q: Array = os.values().filter(func(o): return o.est == "quebrado"); var i: int = q[0].id; j.rede.enviar({"t": "acao", "tipo": "obj", "acao": "reparar", "alvo": i}); ok("consertou", await ate(func(): return os[i].est == "", 60)); await foto("k3", 6)
+func quintal() -> void:
+	await entrar(); j.obra.abrir(); var l: Dictionary = j.lotes[j.eu.casa]; var n: int = l.paredes.size(); var z: float = l.z + (12.0 if l.norte else 1.0)
+	j.obra.aba = "estrutura"; j.obra.ferramenta({"f": "cerca"}); await foto("q1", 4)
+	var risca := func(f: Dictionary, a: Vector2, b: Vector2) -> void: j.obra.ferramenta(f); j.obra.g = a; j.obra.apertar(); j.obra.g = b; j.obra.soltar(Vector2.ZERO)
+	risca.call({"f": "cerca", "cor": 0}, Vector2(l.x + 7, z - 0), Vector2(l.x + 14, z)); risca.call({"f": "cerca", "cor": 0}, Vector2(l.x + 7, z), Vector2(l.x + 7, z + 3)); risca.call({"f": "mureta", "cor": 0}, Vector2(l.x + 7, z + 3), Vector2(l.x + 14, z + 3)); ok("cercou", await ate(func(): return j.lotes[l.id].paredes.size() == n + 17, 6))
+	risca.call({"f": "portao"}, Vector2(l.x + 7.05, z + 1.5), Vector2(l.x + 7.05, z + 1.5)); ok("abriu o portão", await ate(func(): return j.lotes[l.id].paredes.any(func(p): return p[3] == 6), 5))
+	var np: int = j.lotes[l.id].pisos.size(); var px: int = l.x + 5; var pz: int = l.z + (0 if l.norte else 13)      # o fundo do lote é livre
+	risca.call({"f": "piso", "piso": "piscina"}, Vector2(px + 0.5, pz + 0.5), Vector2(px + 3.5, pz + 2.5)); ok("fez a piscina", await ate(func(): return j.lotes[l.id].pisos.size() > np, 5)); j.obra.fechar(); ver(px + 2, pz + 1.5, 10, 0.7, 2.9 if l.norte else 0.3); await get_tree().create_timer(1.5).timeout; await foto("q2", 8)
+	j.rede.enviar({"t": "nadar", "x": px + 1, "z": pz + 1}); ok("nadou", await ate(func(): return j.gente[j.voce].no.pose == "nadar", 25)); j.seguir = true; j.dist = 6; j.incl = 0.6; await get_tree().create_timer(2.5).timeout; await foto("q3", 6); await get_tree().create_timer(3.0).timeout; await foto("q4", 6)
+func cores() -> void:
+	await entrar(); j.obra.abrir(); var l: Dictionary = j.lotes[j.eu.casa]; var os: Dictionary = j.cidade.lotes[l.id].objetos; var grana: float = j.eu.dinheiro
+	var alvo := func(t: String) -> Dictionary:
+		for o in os.values(): if o.tipo == t: return o
+		return {}
+	var muda := func(t: String, v: int) -> void: var o: Dictionary = alvo.call(t); j.obra.cor = o.cor; j.obra.ferramenta({"f": "acabar", "tipo": t, "id": o.id}); j.obra._acabar(v); ok("mudou " + t, await ate(func(): return alvo.call(t).get("cor") == v, 5))
+	j.seguir = false; ver(l.x + 6, l.z + 8, 9, 0.8, 0.3); await foto("m1", 6)
+	await muda.call("sofa", 7 + 400 + 3000); await foto("m2", 6); await muda.call("cama", 6 + 200 + 1000); await muda.call("mesa", 500); await muda.call("geladeira", 9 + 20000); await muda.call("luminaria", 11 + 30000); await foto("m3", 8)
+	ver(alvo.call("sofa").x + 1, alvo.call("sofa").z + 0.5, 4.5, 0.6, 1.2); await foto("m4", 8); ok("foi de graça", j.eu.dinheiro == grana); j.rede.enviar({"t": "desfazer"}); ok("desfez", await ate(func(): return alvo.call("luminaria").cor == 0, 5))
+func cidades() -> void:
+	var c: Parte = j.parte("cidades"); await foto("c1", 6); await entrar(); j._voltar(); await get_tree().process_frame; c.abrir(); await get_tree().process_frame; var l: Array = c.pedir(["listar"]).ok; ok("listou a cidade", l.size() == 1 and l[0].gente.size() == 1); var velha: String = c.atual
+	c._faz(["criar", "Praia do Sossego"], func(id): c.escolher(id, "Praia do Sossego")); ok("criou e escolheu", c.atual.begins_with("praia-do-sossego-")); await foto("c2", 6)
+	c._faz(["duplicar", velha]); ok("duplicou", c.pedir(["listar"]).ok.size() == 3); c.copias({"id": velha, "nome": "Minha cidade"}); await foto("c3", 6); ok("tem cópia de segurança", c.pedir(["copias", velha]).ok.size() >= 1)
+	j.ui.fechar_janela(); await entrar_nova(); ok("está na cidade nova", j.lugar == "cidade:" + c.atual and j.minuto < 600); ok("não mexe com a cidade aberta", c.pedir(["apagar", velha]).has("erro")); await foto("c4", 6)
+func andares() -> void:
+	await entrar(); j.obra.abrir(); var l: Dictionary = j.lotes[j.eu.casa]; var L: Lote = j.cidade.lotes[l.id]; var A: Parte = j.parte("andares"); var F := Lote.FAIXA
+	var z: float = l.z + (4 if l.norte else 5); var gira := 0.3 if l.norte else 2.9; var qs := L.cobertos.keys(); var pisa := func(q: Vector2i, piso: String) -> void: j.obra.ferramenta({"f": "piso", "piso": piso}); j.obra.g = Vector2(q) + Vector2(0.5, 0.5); j.obra.apertar(); j.obra.soltar(Vector2.ZERO)
+	var a := Vector2i(99999, 99999); var b := Vector2i(-1, -1)
+	for q: Vector2i in qs: a = a.min(q); b = b.max(q)
+	A.mudar(1); await get_tree().create_timer(0.3).timeout; ok("vê o andar de cima", j.andar_visto == 1)
+	j.obra.ferramenta({"f": "piso", "piso": "madeira"}); j.obra.g = Vector2(a) + Vector2(0.5, 0.5); j.obra.apertar(); j.obra.g = Vector2(b) + Vector2(0.5, 0.5); j.obra.soltar(Vector2.ZERO); ok("fez o piso de cima", await ate(func(): return L.nivel(1).dados.pisos.size() == qs.size(), 6))
+	var risca := func(f: String, p: Vector2, q: Vector2) -> void: j.obra.ferramenta({"f": f, "cor": 0}); j.obra.g = p; j.obra.apertar(); j.obra.g = q; j.obra.soltar(Vector2.ZERO)
+	var c := Vector2(b) + Vector2.ONE; var v := Vector2(a); risca.call("parede", v, Vector2(c.x, v.y)); risca.call("parede", v, Vector2(v.x, c.y)); risca.call("parede", c, Vector2(c.x, v.y)); risca.call("parede", c, Vector2(v.x, c.y)); ok("fechou em cima", await ate(func(): return L.nivel(1).cobertos.size() == qs.size(), 6))
+	for u in [Vector2(v.x + 2.5, c.y), Vector2(v.x + 5.5, c.y), Vector2(v.x, v.y + 3.5)]: j.obra.ferramenta({"f": "janela"}); j.obra.g = u; j.obra.apertar(); j.obra.soltar(Vector2.ZERO)
+	A.mudar(-1); await get_tree().create_timer(0.3).timeout; var e := Vector2i(a.x + 2, a.y + 2); var cabe := false
+	for x in range(a.x, b.x): for y in range(a.y + 1, b.y - 3): if not cabe: j.obra.f = {"f": "por", "tipo": "escada"}; j.obra.rot = 0; if j.obra._cabe(Vector2i(x, y)) and not l.paredes.any(func(w): return w[0] == "h" and w[1] == x and w[2] >= y and w[2] <= y + 4): e = Vector2i(x, y); cabe = true
+	j.obra.ferramenta({"f": "por", "tipo": "escada"}); j.obra.rot = 0; j.obra.g = Vector2(e.x + 0.5, e.y + 2); j.obra.soltar(Vector2.ZERO); ok("pôs a escada", await ate(func(): return not L.nivel(1).furos.is_empty(), 6)); ver(e.x + 2, e.y + 3, 11, 0.75, gira); await foto("a1", 10)
+	A.mudar(1); await get_tree().create_timer(0.2).timeout; j.obra.ferramenta({"f": "por", "tipo": "cama_casal"}); j.obra.rot = 0; j.obra.g = Vector2(b.x - 0.0, b.y - 0.0); j.obra.soltar(Vector2.ZERO); ok("cama em cima", await ate(func(): return L.nivel(1).objetos.size() == 1, 6)); j.obra.ferramenta({}); await foto("a2", 10); j.obra.fechar()
+	j.por_fora = true; ver(l.x + 7, l.z + 8, 26, 0.35, gira, 2.5); await foto("a3", 14); j.por_fora = false
+	var cama: Dictionary = L.nivel(1).objetos.values()[0]; j.rede.enviar({"t": "acao", "tipo": "obj", "acao": "cochilar", "alvo": cama.id}); j.seguir = true; j.dist = 9; j.incl = 0.7
+	ok("na escada", await ate(func(): return meu().position.y > 1.2 and meu().position.y < 2.0, 45)); await foto("a4", 1); ok("deitou em cima", await ate(func(): return meu().pose == "deitar" and meu().andar == 1, 20)); await get_tree().create_timer(1.0).timeout; await foto("a5", 6)
+func porao() -> void:
+	await entrar(); j.obra.abrir(); var l: Dictionary = j.lotes[j.eu.casa]; var L: Lote = j.cidade.lotes[l.id]; var A: Parte = j.parte("andares"); A.mudar(-1); await get_tree().create_timer(0.3).timeout
+	var o := Vector2(l.x + 4, l.z + (0 if l.norte else 9)); j.obra.ferramenta({"f": "piso", "piso": "ladrilho"}); j.obra.g = o + Vector2(0.5, 0.5); j.obra.apertar(); j.obra.g = o + Vector2(6.5, 5.5); j.obra.soltar(Vector2.ZERO); ok("cavou", await ate(func(): return L.nivel(-1).dados.pisos.size() == 42, 6))
+	j.obra.ferramenta({"f": "por", "tipo": "escada"}); j.obra.rot = 1; j.obra.g = o + Vector2(3, 0.5 if l.norte else 5.5); j.obra.soltar(Vector2.ZERO); ok("escada do porão", await ate(func(): return L.nivel(-1).objetos.size() == 1, 6)); j.obra.ferramenta({"f": "por", "tipo": "saco"}); j.obra.g = o + Vector2(5.5, 3.5); j.obra.soltar(Vector2.ZERO); ok("saco de treino", await ate(func(): return L.nivel(-1).objetos.size() == 2, 6)); j.obra.ferramenta({}); ver(o.x + 3.5, o.y + 3, 12, 0.85, 0.3); await foto("s1", 10)
+	A.mudar(1); await get_tree().create_timer(0.3).timeout; j.obra.fechar(); ver(o.x + 3, o.y + 1, 9, 0.8, 2.9 if l.norte else 0.3); await foto("s2", 10); var s: Dictionary = L.nivel(-1).objetos.values().filter(func(q): return q.tipo == "saco")[0]
+	j.rede.enviar({"t": "acao", "tipo": "obj", "acao": "treinar", "alvo": s.id}); j.seguir = true; j.dist = 8; ok("treinou no porão", await ate(func(): return meu().pose == "treinar" and meu().andar == -1, 45)); await get_tree().create_timer(1.0).timeout; await foto("s3", 8)
+func telhado() -> void:
+	await entrar(); j.obra.abrir(); var l: Dictionary = j.lotes[j.eu.casa]; var L: Lote = j.cidade.lotes[l.id]; var P: Parte = j.parte("telhado"); var gira := 0.5 if l.norte else 2.7; j.obra.aba = "telhado"; j.obra.ferramenta({}); ver(l.x + 7, l.z + 8, 24, 0.6, gira, 2.0); await get_tree().create_timer(0.4).timeout; await foto("t1", 10)
+	P._por(0, "quatro"); ok("quatro águas", await ate(func(): return L.dados.telhado[0] == "quatro", 5)); P._por(1, 3); await ate(func(): return L.dados.telhado[1] == 3, 5); await foto("t2", 10)
+	P._por(0, "lado"); await ate(func(): return L.dados.telhado[0] == "lado", 5); P._por(2, 2); ok("alto", await ate(func(): return L.dados.telhado[2] == 2, 5)); await foto("t3", 10)
+	var a := Vector2i(99999, 99999); var b := Vector2i(-1, -1)
+	for q: Vector2i in L.cobertos: a = a.min(q); b = b.max(q)
+	b += Vector2i.ONE; var z0 := a.y if not l.norte else b.y; var s := -1 if not l.norte else 1; j.rede.enviar({"t": "construir", "op": "paredes", "tipo": 1, "cor": 0, "lista": [["v", a.x + 4, mini(z0, z0 + s)], ["v", a.x + 4, mini(z0 + s, z0 + 2 * s)], ["v", b.x, mini(z0, z0 + s)], ["v", b.x, mini(z0 + s, z0 + 2 * s)]] + range(a.x + 4, b.x).map(func(x): return ["h", x, z0 + 2 * s])})
+	await get_tree().create_timer(0.6).timeout; P._por(0, "quatro"); await get_tree().create_timer(0.4).timeout; P._por(2, 1); await get_tree().create_timer(0.6).timeout; ok("casa em L", L.cobertos.size() > (b.x - a.x) * (b.y - a.y)); await foto("t4", 10)
+	j.rede.enviar({"t": "construir", "op": "pisos", "tipo": "madeira", "lista": range((b.x - a.x - 4) * 5).map(func(i): return [a.x + 4 + i % (b.x - a.x - 4), a.y + 1 + i / (b.x - a.x - 4) + 1000])}); await get_tree().create_timer(0.5).timeout
+	j.rede.enviar({"t": "construir", "op": "paredes", "tipo": 1, "cor": 0, "lista": range(a.x + 4, b.x).map(func(x): return ["h", x, a.y + 1001]) + range(a.x + 4, b.x).map(func(x): return ["h", x, a.y + 1006]) + range(5).map(func(i): return ["v", a.x + 4, a.y + 1001 + i]) + range(5).map(func(i): return ["v", b.x, a.y + 1001 + i])}); await get_tree().create_timer(0.6).timeout; ok("sobrado", L.nivel(1).cobertos.size() == (b.x - a.x - 4) * 5); await foto("t5", 10); j.obra.fechar(); await foto("t6", 4)
+func curvas() -> void:
+	await entrar(); j.obra.abrir(); var l: Dictionary = j.lotes[j.eu.casa]; var L: Lote = j.cidade.lotes[l.id]; var x: int = l.x; var z: int = l.z; var gira := 0.5
+	var ps := []; for i in 8: ps.append(["h", 3 + i, 3, 3 if i in [2, 5] else 1, 0]); ps.append(["v", 3, 3 + i, 1, 0])
+	for i in 5: ps.append(["v", 11, 3 + i, 3 if i == 2 else 1, 0]); ps.append(["h", 3 + i, 11, 2 if i == 3 else 1, 0])
+	ps.append(["c30", 8, 8, 3, 0]); var qs := []; for a in 8: for b in 8: qs.append([3 + a, 3 + b, "madeira"])
+	j.rede.enviar({"t": "colar", "x": 0, "z": 0, "limpar": true, "planta": {"paredes": ps, "pisos": qs, "objetos": [["sofa", 4, 4, 0, 1], ["mesa", 6, 6, 0, 0]]}}); ok("casa com canto redondo", await ate(func(): return L.cobertos.size() == 63 or L.cobertos.size() == 64, 8)); ver(x + 7, z + 7, 15, 0.8, gira); await foto("k1", 12)
+	var risca := func(f: String, p: Vector2, q: Vector2, r := 0) -> void: j.obra.ferramenta({"f": f, "cor": 2}); j.obra.rot = r; j.obra.g = p + Vector2(x, z); j.obra.apertar(); j.obra.g = q + Vector2(x, z)
+	risca.call("parede", Vector2(3, 8), Vector2(6, 11)); await foto("k2", 4); j.obra.soltar(Vector2.ZERO); ok("parede na diagonal", await ate(func(): return L.corte.size() == 5 + 3, 5))
+	risca.call("curva", Vector2(11, 2), Vector2(13, 4)); await foto("k3", 4); j.obra.ferramenta({"f": "mureta", "cor": 1}); risca.call("mureta", Vector2(1, 11), Vector2(3, 13)); j.obra.soltar(Vector2.ZERO); risca.call("cerca", Vector2(3, 13), Vector2(5, 15)); j.obra.soltar(Vector2.ZERO)
+	j.rede.enviar({"t": "construir", "op": "paredes", "tipo": 5, "cor": 0, "lista": [["c41", x + 13, z + 11]]}); await get_tree().create_timer(0.6).timeout; j.obra.ferramenta({}); await foto("k4", 10); j.obra.g = Vector2(x + 10.2, z + 10.2); ok("acha a curva", j.obra._perto(j.obra.g)[0] == "c30"); j.obra.fechar()
+	var P := Planta.casa(L); ok("gira a planta", Planta.girar(Planta.girar(Planta.girar(Planta.girar(P)))).paredes.map(str).all(func(w): return w in P.paredes.map(str))); j.por_fora = true; ver(x + 7, z + 8, 20, 0.45, gira, 2.0); await foto("k5", 12); ver(x + 7, z + 8, 20, 0.35, gira + 0.8, 2.0); await foto("k6", 12)
+## Prova do pacote pronto: abre como quem clica, sem precisar de placa de vídeo.
+func pacote() -> void:
+	print("PYTHON ", j.programa_py, " RAIZ ", j.raiz_py); await get_tree().create_timer(1.0).timeout; j._quer("abrir", false); ok("abriu a cidade", await ate(func(): return j.rede.ligado and not j.cat.is_empty(), 60)); await get_tree().create_timer(2.0).timeout
+	var c: Dictionary = j.parte("cidades").pedir(["listar"]); print("MEDE cidades ", c); ok("lista as cidades", c.get("ok") is Array and not c.ok.any(func(q): return q.id == "fichas")); ok("lê endereço de amigo", j._saida(["-c", "from opensim import ler_endereco; print(ler_endereco('10.0.0.5') or '')"])[1].contains("10.0.0.5"))
+	ok("achou as casas prontas", Planta.todas().size() >= 3); ok("achou as partes", j.partes.size() >= 8)
+func ui_fecha() -> void: j.ui.fechar_janela()
+func tecla_unica(k: Key) -> void: for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = ap; Input.parse_input_event(e)
+func atalho(k: Key) -> void:
+	for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.ctrl_pressed = true; e.pressed = ap; Input.parse_input_event(e)
 
 func noite() -> void: await entrar(); await get_tree().create_timer(1.5).timeout; await foto("x1", 6); var l: Dictionary = j.lotes[j.eu.casa]; ver(l.x + 7, l.z + 8, 14, 0.8); await get_tree().create_timer(1.2).timeout; await foto("x2", 5); ver(80, 28, 30, 0.35, 1.1); await get_tree().create_timer(1.2).timeout; await foto("x3", 5)
 
@@ -131,6 +228,21 @@ func queda() -> void:
 	j._quer("voltar", null); await get_tree().create_timer(1.5).timeout; j._quer("visitar", "127.0.0.1:8472"); ok("computador novo pede para criar", await ate(func(): return j.ui.tela_cria != null, 60)); await get_tree().create_timer(0.3).timeout
 	ok("botão já moro aqui", await apertar("Já moro")); await get_tree().process_frame; var e: LineEdit = j.ui.modal.find_children("*", "LineEdit", true, false)[0]; e.text = "aaaa-aaaa"; await apertar("Entrar"); ok("recusou código errado", await ate(func(): return "não vale" in j.parte("conexao").erro_codigo.text, 5)); await foto("q5", 4)
 	e.text = codigo.to_lower(); await apertar("Entrar"); ok("entrou com o código", await ate(func(): return j.na_cidade, 60)); ok("é o mesmo personagem", j.voce == eu_era); await get_tree().create_timer(1.0).timeout; await foto("q6", 4)
+func relevo() -> void:
+	await entrar(); j.obra.abrir(); var l: Dictionary = j.lotes[j.eu.casa]; var L: Lote = j.cidade.lotes[l.id]; var x: int = l.x; var z: int = l.z; var gira := 0.5
+	var ps := []; for i in 6: ps.append(["h", 1 + i, 1, 1, 0]); ps.append(["h", 1 + i, 7, 2 if i == 2 else 1, 0]); ps.append(["v", 1, 1 + i, 1, 0]); ps.append(["v", 7, 1 + i, 3 if i == 3 else 1, 0])
+	j.rede.enviar({"t": "colar", "x": 0, "z": 0, "limpar": true, "planta": {"paredes": ps, "pisos": [], "objetos": [["ipe", 10, 12, 0, 0], ["arbusto", 9, 5, 0, 0]]}}); ok("quintal livre", await ate(func(): return L.objetos.size() == 2, 8)); j.obra.aba = "relevo"; j.obra.pintar()
+	var usa := func(f: String, a: Vector2, b: Vector2) -> void: j.obra.ferramenta({"f": f, "dono": j.parte("relevo")}); j.obra.g = a + Vector2(x, z); j.obra.apertar(); j.obra.g = b + Vector2(x, z); j.obra.soltar(Vector2.ZERO); await get_tree().create_timer(0.35).timeout
+	for i in 6: await usa.call("subir", Vector2(9.5, 11.5), Vector2(11.5, 13.5))
+	for i in 5: await usa.call("descer", Vector2(3.5, 11.5), Vector2(4.5, 12.5))
+	ok("morro", L.canto(x + 11, z + 13) == 1.5); ok("baixada", L.canto(x + 4, z + 12) == -1.25); ok("árvore subiu", L.objetos.values().any(func(o): return o.tipo == "ipe" and o.no.position.y > 1.2))
+	ver(x + 7, z + 10, 17, 0.6, gira); await get_tree().process_frame; await get_tree().process_frame; var alvo := Vector3(x + 10.4, L.morro(x + 10.4, z + 11.7), z + 11.7); var c: Vector2 = j._chao(j.cam.unproject_position(alvo)); ok("acha o ponto no morro", c.distance_to(Vector2(alvo.x, alvo.z)) < 0.1)
+	j.obra.ferramenta({"f": "subir", "dono": j.parte("relevo")}); j.obra.g = Vector2(x + 9.5, z + 10.5); j.obra.apertar(); j.obra.g = Vector2(x + 12.5, z + 13.5); await foto("v1", 12); j.obra.ini = Vector2.INF; j.obra.fechar()
+	j.por_fora = true; ver(x + 7, z + 9, 17, 0.3, gira, 1.0); await foto("v2", 14); ver(x + 8, z + 11, 12, 0.25, gira + 1.4, 0.8); await foto("v3", 10); j.por_fora = false
+	j.rede.enviar({"t": "andar", "x": x + 11, "z": z + 13}); ok("subiu o morro", await ate(func(): return meu().position.y > 1.1, 45)); await get_tree().create_timer(0.8).timeout; ver(x + 11, z + 13, 7, 0.35, gira, 2.0); await foto("v4", 8)
+	j.rede.enviar({"t": "andar", "x": x + 4, "z": z + 12}); ok("desceu na baixada", await ate(func(): return meu().position.y < -0.9, 30)); await get_tree().create_timer(0.8).timeout; ver(x + 5, z + 12, 8, 0.6, gira, 0.0); await foto("v5", 8)
+	var P := Planta.casa(L); ok("a planta leva o terreno", P.relevo.size() == L.relevo.size() and Planta.girar(Planta.girar(P)).relevo.map(str).size() == P.relevo.size())
+	j.rede.enviar({"t": "colar", "x": 0, "z": 0, "limpar": true, "planta": {"paredes": P.paredes if l.norte else Planta.girar(Planta.girar(P)).paredes, "pisos": [], "objetos": []}}); ok("volta a ser plano", await ate(func(): return L.relevo.is_empty() and L.malha_relevo == null and not j.cidade.tem_relevo, 8)); await foto("v6", 8)
 
 ## Fotos de todas as idades lado a lado, paradas, andando, sentadas e deitadas.
 func idades() -> void:
