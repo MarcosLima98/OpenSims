@@ -99,6 +99,15 @@ func quintal() -> void:
 	var np: int = j.lotes[l.id].pisos.size(); var px: int = l.x + 5; var pz: int = l.z + (0 if l.norte else 13)      # o fundo do lote é livre
 	risca.call({"f": "piso", "piso": "piscina"}, Vector2(px + 0.5, pz + 0.5), Vector2(px + 3.5, pz + 2.5)); ok("fez a piscina", await ate(func(): return j.lotes[l.id].pisos.size() > np, 5)); j.obra.fechar(); ver(px + 2, pz + 1.5, 10, 0.7, 2.9 if l.norte else 0.3); await get_tree().create_timer(1.5).timeout; await foto("q2", 8)
 	j.rede.enviar({"t": "nadar", "x": px + 1, "z": pz + 1}); ok("nadou", await ate(func(): return j.gente[j.voce].no.pose == "nadar", 25)); j.seguir = true; j.dist = 6; j.incl = 0.6; await get_tree().create_timer(2.5).timeout; await foto("q3", 6); await get_tree().create_timer(3.0).timeout; await foto("q4", 6)
+func cores() -> void:
+	await entrar(); j.obra.abrir(); var l: Dictionary = j.lotes[j.eu.casa]; var os: Dictionary = j.cidade.lotes[l.id].objetos; var grana: float = j.eu.dinheiro
+	var alvo := func(t: String) -> Dictionary:
+		for o in os.values(): if o.tipo == t: return o
+		return {}
+	var muda := func(t: String, v: int) -> void: var o: Dictionary = alvo.call(t); j.obra.cor = o.cor; j.obra.ferramenta({"f": "acabar", "tipo": t, "id": o.id}); j.obra._acabar(v); ok("mudou " + t, await ate(func(): return alvo.call(t).get("cor") == v, 5))
+	j.seguir = false; ver(l.x + 6, l.z + 8, 9, 0.8, 0.3); await foto("m1", 6)
+	await muda.call("sofa", 7 + 400 + 3000); await foto("m2", 6); await muda.call("cama", 6 + 200 + 1000); await muda.call("mesa", 500); await muda.call("geladeira", 9 + 20000); await muda.call("luminaria", 11 + 30000); await foto("m3", 8)
+	ver(alvo.call("sofa").x + 1, alvo.call("sofa").z + 0.5, 4.5, 0.6, 1.2); await foto("m4", 8); ok("foi de graça", j.eu.dinheiro == grana); j.rede.enviar({"t": "desfazer"}); ok("desfez", await ate(func(): return alvo.call("luminaria").cor == 0, 5))
 func ui_fecha() -> void: j.ui.fechar_janela()
 func tecla_unica(k: Key) -> void: for ap in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = ap; Input.parse_input_event(e)
 func atalho(k: Key) -> void:

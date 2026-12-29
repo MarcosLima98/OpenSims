@@ -1,6 +1,6 @@
 class_name Obra extends Node3D
 ## Reforma: comprar, mover, girar e vender móveis; erguer, abrir, derrubar e pintar paredes; trocar pisos.
-var jogo: Node; var ui: Interface; var ativa = false; var aba = "descanso"; var f = {}; var rot = 0; var cor = 0; var g = Vector2.INF; var ini = Vector2.INF; var pega = []; var fantasma: Node3D; var chave = ""; var marcas = MultiMeshInstance3D.new(); var itens: HBoxContainer; var dica: Label; var abas_h: HBoxContainer; var fotos = {}
+var jogo: Node; var ui: Interface; var ativa = false; var aba = "descanso"; var f = {}; var rot = 0; var cor = 0; var g = Vector2.INF; var ini = Vector2.INF; var pega = []; var fantasma: Node3D; var chave = ""; var marcas = MultiMeshInstance3D.new(); var itens: HBoxContainer; var dica: Label; var abas_h: HBoxContainer; var fotos = {}; var paleta: HBoxContainer
 
 func _ready() -> void:
 	var mm = MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = BoxMesh.new(); marcas.multimesh = mm; var m = StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; marcas.material_override = m; marcas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(marcas)
@@ -11,7 +11,7 @@ func abrir() -> void:
 	if not lote(): return ui.aviso("Você ainda não tem casa para reformar.")
 	if jogo.eu.carro: return ui.aviso("Saia do carro para reformar.")
 	ativa = true; f = {}; ui.fila.visible = false; var c = ui.cartao(12); ui.obra = c; ui.hud.add_child(c); ui.prender(c, Control.PRESET_CENTER_BOTTOM, -30, -20); var v = ui.vert(8); c.add_child(v); abas_h = ui.hor(5); v.add_child(abas_h); itens = ui.hor(7); itens.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var r = ScrollContainer.new(); r.custom_minimum_size = Vector2(880, 122); r.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; r.add_child(itens); v.add_child(r); dica = ui.rot("", 14, Tela.SUAVE); v.add_child(dica); var l = lote(); jogo.foco = Vector3(l.x + 7, 0.5, l.z + 8); jogo.seguir = false; jogo.dist = clampf(jogo.dist, 12, 20); jogo.incl = maxf(jogo.incl, 0.9); pintar()
+	var r = ScrollContainer.new(); r.custom_minimum_size = Vector2(880, 122); r.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; r.add_child(itens); v.add_child(r); paleta = ui.hor(5); v.add_child(paleta); dica = ui.rot("", 14, Tela.SUAVE); v.add_child(dica); var l = lote(); jogo.foco = Vector3(l.x + 7, 0.5, l.z + 8); jogo.seguir = false; jogo.dist = clampf(jogo.dist, 12, 20); jogo.incl = maxf(jogo.incl, 0.9); pintar()
 
 func fechar() -> void:
 	if not ativa: return
@@ -32,7 +32,7 @@ func _esconder(id: int) -> void:
 	escondido = id
 
 func pintar() -> void:
-	var cat: Dictionary = jogo.cat; for c in abas_h.get_children() + itens.get_children(): c.queue_free()
+	var cat: Dictionary = jogo.cat; for c in abas_h.get_children() + itens.get_children() + paleta.get_children(): c.queue_free()
 	var abas: Dictionary = cat.categorias.merged({"estrutura": "Paredes", "pisos": "Pisos"}); for p in jogo.partes: if p.aba_obra: abas[str(p.name)] = p.aba_obra
 	for k in abas: abas_h.add_child(ui.ficha(abas[k], k == aba, func(): aba = k; ferramenta({})))
 	jogo.parte("reforma").botoes(abas_h); abas_h.add_child(ui.ficha("Concluir", false, func(): fechar()))
@@ -54,6 +54,24 @@ func pintar() -> void:
 	else:
 		for k in cat.objetos: var o: Dictionary = cat.objetos[k]; if o.get("cat", "") == aba and not o.get("publico", false): item.call(o.nome, o.preco, f.get("tipo", "") == k and not f.has("mover"), _foto(k), {"f": "por", "tipo": k})
 		if f.get("f") == "por": dica.text = "Clique para colocar. R gira, C troca a cor, Esc larga."
+	if f.get("f") == "acabar": dica.text = "Escolha a cor e o material. É de graça, e a mudança aparece na hora."
+	_paleta()
+
+## Cores e materiais do móvel que está na mão ou escolhido.
+func _paleta() -> void:
+	paleta.visible = f.has("tipo") and not f.has("mover") and not f.get("tipo", "") == ""; if not paleta.visible: return
+	var c: Dictionary = jogo.cat.objetos[f.tipo]; var ac: Dictionary = jogo.cat.acabamentos; var pode: Array = c.get("acaba", ["cor"] if c.has("modelo") else [])
+	if f.f == "por" and pode.is_empty(): cor = 0
+	for q in ["cor", "madeira", "pano", "metal"]:
+		if not q in pode: cor = Objetos.com(cor, q, 0) if q != "cor" else cor; continue
+		if q != pode[0]: paleta.add_child(VSeparator.new())
+		var lista: Array = ac[q]
+		for i in lista.size():
+			var novo := Objetos.com(cor, q, i); var b: Control = ui.bolinha(Color(lista[i] if q == "cor" else lista[i].cor), Objetos.parte(cor, q) == i, func(): _acabar(novo))
+			b.tooltip_text = {"cor": "Cor", "madeira": "Madeira: ", "pano": "Tecido: ", "metal": "Metal: "}[q] + ("" if q == "cor" else str(lista[i].nome)); paleta.add_child(b)
+func _acabar(novo: int) -> void:
+	cor = novo; chave = "?"; if f.f == "acabar": jogo.rede.enviar({"t": "construir", "op": "acabar", "id": f.id, "cor": cor})
+	pintar()
 
 func _foto(k: String) -> Control:
 	var t = TextureRect.new(); t.custom_minimum_size = Vector2(66, 60); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -67,7 +85,7 @@ func _perto(p: Vector2) -> Array: var fx = p.x - floorf(p.x); var fz = p.y - flo
 func _tem(a: Array) -> bool: return lote().paredes.any(func(p): return p[0] == a[0] and p[1] == a[1] and p[2] == a[2])
 func _no_lote(a: Array) -> bool: var l = lote(); return a[1] >= l.x and a[2] >= l.z and a[1] <= l.x + 14 - (1 if a[0] == "h" else 0) and a[2] <= l.z + 16 - (1 if a[0] == "v" else 0)
 func _arestas() -> Array:
-	var r = []; var q: String = f.f
+	var r = []; var q: String = f.f; if q == "acabar": return []
 	if q in ["parede", "cerca", "mureta"]:
 		if ini == Vector2.INF: return []
 		var a = ini.round(); var b = g.round()
@@ -114,7 +132,7 @@ func _process(_dt: float) -> void:
 
 func apertar() -> void: ini = g; pega = []
 func soltar(px: Vector2) -> void:
-	if not f: return _escolher(px)
+	if not f or f.f == "acabar": return _escolher(px)
 	if g == Vector2.INF: return
 	if f.has("dono"): f.dono.obra_soltar(); ini = Vector2.INF; pega = []; return
 	match f.f:
@@ -129,10 +147,10 @@ func _escolher(px: Vector2) -> void:
 	var o: Dictionary = jogo.objeto_em(px, true); if not o: return
 	if jogo.cat.objetos[o.tipo].get("solto", false): ui.aviso("Feche a reforma e clique para cuidar disso."); return
 	var c: Dictionary = jogo.cat.objetos[o.tipo]; var op = func(d: Dictionary): jogo.rede.enviar(d.merged({"t": "construir", "id": o.id}))
-	ui.abrir(px, c.nome, [{"nome": "Mover", "faz": func(): rot = o.rot; ferramenta({"f": "por", "tipo": o.tipo, "mover": o.id, "cor": o.cor})}, {"nome": "Girar", "faz": func(): op.call({"op": "mover", "x": o.x, "z": o.z, "rot": (o.rot + 1) % 4})}, {"nome": "Vender", "nota": "+%d" % roundi(c.preco * 0.7), "faz": func(): op.call({"op": "vender"})}])
+	ui.abrir(px, c.nome, [{"nome": "Mover", "faz": func(): rot = o.rot; ferramenta({"f": "por", "tipo": o.tipo, "mover": o.id, "cor": o.cor})}, {"nome": "Girar", "faz": func(): op.call({"op": "mover", "x": o.x, "z": o.z, "rot": (o.rot + 1) % 4})}, {"nome": "Cor e material", "faz": func(): cor = o.cor; ferramenta({"f": "acabar", "tipo": o.tipo, "id": o.id})}, {"nome": "Vender", "nota": "+%d" % roundi(c.preco * 0.7), "faz": func(): op.call({"op": "vender"})}])
 func tecla(k: Key) -> void:
 	if k == KEY_R: rot = (rot + 1) % 4
-	elif k == KEY_C and not f.has("mover"): cor = (cor + 1) % 6; chave = "?"
+	elif k == KEY_C and not f.has("mover"): cor = Objetos.com(cor, "cor", (cor % 100 + 1) % jogo.cat.acabamentos.cor.size()); chave = "?"; pintar()
 	elif k == KEY_ESCAPE:
 		if f: ferramenta({})
 		else: fechar()

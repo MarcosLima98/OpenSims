@@ -1,5 +1,5 @@
 """Copiar cômodos e trocar a casa por uma pronta. A planta vem do jogador e é conferida e cobrada aqui."""
-from ..mundo import CAT, LOTE_L, LOTE_P, MUROS, Erro, Objeto, inteiro, preco_piso
+from ..mundo import CAT, LOTE_L, LOTE_P, MUROS, Erro, Objeto, acabamento, inteiro, preco_piso
 from . import Sistema
 
 MAX_OBJ = 120
@@ -75,7 +75,7 @@ class Plantas(Sistema):
                     if c.get("publico"):
                         raise Erro("Isso não está à venda.")
                     w.por(lote, Objeto(w.novo_id(), tipo, x0 + inteiro(x, 0, LOTE_L), z0 + inteiro(z, 0, LOTE_P),
-                                       inteiro(rot, 0, 3), lote.id, inteiro(cor, 0, 5)))
+                                       inteiro(rot, 0, 3), lote.id, acabamento(tipo, cor)))
                     custo += c["preco"]
                 w.mexer(m, -custo)
         except Erro:

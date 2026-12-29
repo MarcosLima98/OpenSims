@@ -1,9 +1,30 @@
 class_name Objetos
 ## Transforma cada tipo do catálogo em um objeto 3D. Cada desenho é montado uma vez e repetido.
-const TECIDOS := ["b9603f", "3f7467", "d8a23f", "66688f", "7f9550", "b86a80"]
+## O número da cor guarda tudo: cor + 100 x madeira + 1000 x pano + 10000 x metal, na ordem de acabamentos.json.
+const CASAS := {"cor": 1, "madeira": 100, "pano": 1000, "metal": 10000}; const PRONTOS := ["wooden_display_shelves_01", "coffee_table_round_01"]
 static var cat := {}; static var pecas = {}; static var prontos = {}
 
-static func cor(i: int) -> Color: return Color(TECIDOS[i] if i >= 0 and i < TECIDOS.size() else TECIDOS[0])
+static func parte(v: int, qual: String) -> int: return v % 100 if qual == "cor" else v / int(CASAS[qual]) % 10
+static func com(v: int, qual: String, i: int) -> int: return v + (i - parte(v, qual)) * int(CASAS[qual])
+static func cor(i: int) -> Color: var c: Array = cat.acabamentos.cor; return Color(c[i % 100] if i >= 0 and i % 100 < c.size() else c[0])
+static func familia(k: String) -> String:
+	var t := k.get_slice(":", 0); return "madeira" if t in ["nogueira", "carvalho", "mad", "verniz"] else "pano" if t in ["pano", "boucle"] else "metal" if t in ["latao", "aco", "grafite"] else ""
+
+## Chama faz.call(malha, superfície, família, chave do material) em cada parte que tem família.
+static func cada_parte(n: Node, faz: Callable) -> void:
+	for m: Node in [n] + n.find_children("*", "MeshInstance3D", true, false):
+		if not m is MeshInstance3D: continue
+		for i in m.mesh.get_surface_count():
+			var k: Variant = Materiais._feitos.find_key(m.mesh.surface_get_material(i))
+			if k != null: if familia(k): faz.call(m, i, familia(k), k)
+			elif PRONTOS.any(func(p): return p in str(n.get_path_to(m)) if n != m else false): faz.call(m, i, "madeira", "nogueira")
+
+## Troca madeira, pano e metal pelos acabamentos escolhidos.
+static func acabar(n: Node, tipo: String, v: int) -> void:
+	var pode: Array = cat.objetos.get(tipo, {}).get("acaba", [])
+	cada_parte(n, func(m: MeshInstance3D, i: int, fam: String, k: String) -> void:
+		var q := parte(v, fam); if q == 0 or not fam in pode or q >= cat.acabamentos[fam].size(): return
+		var mat: String = cat.acabamentos[fam][q].mat; m.set_surface_override_material(i, Materiais.pegar(mat + ":" + k.get_slice(":", 1) if fam == "pano" else mat)))
 
 ## Material de verdade para cada cor das listas de peças.
 static func _mat(c: String, b: int, macio: bool, k: Color) -> String:
@@ -116,7 +137,9 @@ static func _novo(tipo: String, ic: int, est: String) -> Node3D:
 
 static func criar(tipo: String, ic: int, est := "") -> Node3D:
 	var ch = "%s|%d|%s" % [tipo, ic, est]
-	if not prontos.has(ch): var n = _novo(tipo, ic, est); var g = Node3D.new(); g.add_child(n); prontos[ch] = g
+	if not prontos.has(ch):
+		var n = _novo(tipo, ic % 100, est); var g = Node3D.new(); g.add_child(n); prontos[ch] = g
+		if ic >= 100: acabar(g, tipo, ic)
 	return (prontos[ch] as Node3D).duplicate()
 
 static func tamanho(tipo: String, rot: int) -> Vector2: var c: Dictionary = cat.objetos[tipo]; return Vector2(c.d, c.w) if rot % 2 else Vector2(c.w, c.d)

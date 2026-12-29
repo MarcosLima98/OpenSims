@@ -2,6 +2,7 @@
 import { Malha, clarear } from './malha.js';
 import { cadeia, mover, rotX, rotY, rotZ } from './mat.js';
 
+const NOVAS = ['#8c2f2b', '#2f4a6b', '#c9b79a', '#efe6d4', '#6b4a36', '#33363a']; // só na escolha de cor do jogo
 export const TECIDOS = ['#d65f43', '#3f8f86', '#e2ae3f', '#6d6fae', '#7f9f4d', '#c9718f'];
 const MAD = '#a86f42', MAD2 = '#7c4d2e', MAD3 = '#cf9a63', FER = '#4a4f55', CREME = '#f4ead5', LATAO = '#d9a441';
 const CROMO2 = '#b9bfc4';
@@ -293,7 +294,7 @@ const M = {
   },
 };
 export function modelo(tipo, cor = 0, est = '', dados = null) {
-  const m = new Malha(), c = TECIDOS[cor] || TECIDOS[0];
+  const m = new Malha(), c = TECIDOS[cor % 100] || NOVAS[cor % 100 - TECIDOS.length] || TECIDOS[0];
   if (dados?.modelo) pecas(m, dados.modelo, c); else if (Object.hasOwn(M, tipo)) M[tipo](m, c, est); else m.caixa(0, 0, 0, 0.8, 0.8, 0.8, c);
   return m;
 }

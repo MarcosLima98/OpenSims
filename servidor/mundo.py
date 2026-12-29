@@ -43,6 +43,15 @@ def inteiro(v, lo, hi):
     return v
 
 
+def acabamento(tipo, v):
+    """Confere o número da cor: cor + 100 x madeira + 1000 x pano + 10000 x metal."""
+    v, ac, pode = inteiro(v, 0, 99999), CAT["acabamentos"], CAT["objetos"][tipo].get("acaba", ())
+    for nome, i in (("cor", v % 100), ("madeira", v // 100 % 10), ("pano", v // 1000 % 10), ("metal", v // 10000)):
+        if i >= len(ac[nome]) or i and nome != "cor" and nome not in pode:
+            raise Erro("Esse móvel não tem esse acabamento.")
+    return v
+
+
 def preco_piso(tipo):
     return CAT["pisos"][tipo].get("preco", CAT["precos"]["piso"])
 
@@ -542,7 +551,7 @@ class Mundo:
                 c = CAT["objetos"].get(p.get("tipo")) if isinstance(p.get("tipo"), str) else None
                 if not c or c.get("publico"):
                     raise Erro("Isso não está à venda.")
-                o = Objeto(0, p["tipo"], x, z, rot, lote.id, inteiro(p.get("cor", 0), 0, 5))
+                o = Objeto(0, p["tipo"], x, z, rot, lote.id, acabamento(p["tipo"], p.get("cor", 0)))
                 self._conferir_lugar(lote, o)
                 self.mexer(m, -c["preco"])
                 o.id = self.novo_id()
@@ -552,6 +561,9 @@ class Mundo:
                 teste = Objeto(0, o.tipo, x, z, rot, lote.id)
                 self._conferir_lugar(lote, teste, o.id)
                 o.x, o.z, o.rot = x, z, rot
+        elif op == "acabar":                  # trocar cor e material é de graça
+            o = self._meu_objeto(m, p.get("id"))
+            o.cor = acabamento(o.tipo, p.get("cor"))
         elif op == "vender":
             o = self._meu_objeto(m, p.get("id"))
             del self.objetos[o.id]

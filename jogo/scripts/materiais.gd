@@ -54,7 +54,7 @@ static func pegar(k: String) -> Material:
 		elif tipo == "agua":
 			var a := ShaderMaterial.new(); a.shader = load("res://sombras/agua.gdshader"); a.set_shader_parameter("ruido", Verde.ruido()); a.set_shader_parameter("fundo", cor); m = a
 		else:
-			var b: Dictionary = {"cal": LISTA.cal, "int": LISTA.int_creme, "pano": LISTA.linho, "mad": LISTA.nogueira, "tapete": LISTA.tapete, "piso": LISTA.concreto}.get(tipo, {"rug": 0.5}).duplicate(); b.tinta = cor.to_html(false); b.liso = b.tinta
+			var b: Dictionary = {"cal": LISTA.cal, "int": LISTA.int_creme, "pano": LISTA.linho, "mad": LISTA.nogueira, "tapete": LISTA.tapete, "piso": LISTA.concreto, "boucle": LISTA.boucle, "couro": LISTA.couro, "veludo": {"rug": 0.62}}.get(tipo, {"rug": 0.5}).duplicate(); b.tinta = cor.to_html(false); b.liso = b.tinta
 			if tipo == "verniz": b.rug = 0.16
 			if b.has("tex"): b.pinta = 1.0
 			LISTA_VIVA[k] = b; m = _solido(b)
