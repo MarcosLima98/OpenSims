@@ -4,6 +4,7 @@ import random
 
 from .carreira import Carreira, ficha_trabalho
 from .mundo import CAT, HABS, NECS, Erro
+from .sistemas.familia import MAX_CASA
 from .transito import Transito
 
 VELOCIDADE = 2.4               # quadrados por segundo
@@ -88,8 +89,10 @@ class Vida(Transito, Carreira):
                 raise Erro("Está tudo bem entre vocês.")
             if m.carro or t.carro:
                 raise Erro("Dentro do carro não dá.")
-            if c.get("so_jogador") and t.npc:
-                raise Erro("Esse vizinho já tem a casa dele.")
+            if c.get("so_jogador"):
+                if t.npc:
+                    raise Erro("Esse vizinho já tem a casa dele.")
+                self._cabe_em_casa(m, t)
         elif tipo == "andar":
             if not w.livre(*destino):
                 raise Erro("Não dá para ir até aí.")
@@ -182,17 +185,18 @@ class Vida(Transito, Carreira):
         self.w.por_na_calcada(m)
 
     def responder(self, m, sim):
-        c = self.convites.pop(m.id, None)
-        if not c:
+        alvo = next((x for x in map(self.w.moradores.get, self.convites) if x.mao == m.mao), None)
+        if not alvo:
             return
+        c = self.convites.pop(alvo.id)
         quem = self.w.moradores.get(c[0])
         t = quem.fila[0] if quem and quem.fila else None
         if not t or t.id != c[1] or t.fase != "esperando":
             return
         if sim:
-            self._comecar_social(quem, t, m)
+            self._comecar_social(quem, t, alvo)
         else:
-            self.avisar(quem, f"{m.nome} não quis agora.")
+            self.avisar(quem, f"{alvo.nome} não quis agora.")
             self.cancelar(quem, t.id)
 
     # ---------- relógio ----------
@@ -249,13 +253,14 @@ class Vida(Transito, Carreira):
             try:
                 self._fazer(m, m.fila[0], dt, minutos)
             except Erro as e:
-                self.avisar(m, str(e))
+                if not (m.solto and m.fila and m.fila[0].sozinho):   # quem vive sozinho muda de ideia sem avisar
+                    self.avisar(m, str(e))
                 if m.fila:
                     self.cancelar(m, m.fila[0].id)
             return
         if m.carro:
             m.icone = ""
-            if m.npc:
+            if m.npc or (m.solto and (m.carro[1] == 0 or not self.carro_de(m).gente.get(0))):
                 self.sair_do_carro(m, True)
             return
         m.pose = "conversar" if m.ouvindo else "parado"
@@ -448,13 +453,13 @@ class Vida(Transito, Carreira):
             m.icone = c["icone"]
             if self._perto(m, alvo) and m.quadrado() != alvo.quadrado():
                 m.rota = []
-                if not c.get("pede"):
+                if not c.get("pede") or alvo.mao == m.mao:   # a mesma pessoa joga pelos dois
                     return self._comecar_social(m, t, alvo)
                 if alvo.npc:
                     if w.relacao(m.id, alvo.id) + self.sorte.uniform(-10, 25) < c["min"]:
                         raise Erro(f"{alvo.nome} não quis agora.")
                     return self._comecar_social(m, t, alvo)
-                if alvo.id in self.convites:
+                if any(self.w.moradores[k].mao == alvo.mao for k in self.convites):
                     raise Erro(f"{alvo.nome} já está respondendo a outra pessoa.")
                 t.fase, t.resta = "esperando", 20.0
                 self.convites[alvo.id] = (m.id, t.id)
@@ -524,14 +529,22 @@ class Vida(Transito, Carreira):
         if alvo.fila and alvo.fila[0].sozinho and alvo.fila[0].fase != "fazendo":
             self.cancelar(alvo, alvo.fila[0].id)
 
+    def _cabe_em_casa(self, m, novo):
+        if novo.dono:
+            raise Erro(f"Quem decide a mudança é {self.w.moradores[novo.dono].nome}.")
+        if m.casa is not None and novo.casa != m.casa and len(self.w.gente(m.casa)) + len(self.w.familia(novo)) > MAX_CASA:
+            raise Erro("Não cabe mais essa família na casa.")
+
     def _mudar_casa(self, m, novo):
         w = self.w
         if m.casa is None:
             raise Erro("Você ainda não tem casa.")
         if novo.casa == m.casa:
             return
+        self._cabe_em_casa(m, novo)
+        familia = w.familia(novo)
         antiga = w.lotes.get(novo.casa)
-        if antiga and len(w.gente(antiga.id)) == 1:      # leva o dinheiro e libera o lote
+        if antiga and len(w.gente(antiga.id)) == len(familia):      # leva o dinheiro e libera o lote
             novo.bolso += antiga.dinheiro
             antiga.dinheiro, antiga.nome = 0.0, "Casa vaga"
             for c in w.garagem(antiga.id):               # os carros vão junto, se couberem
@@ -545,12 +558,13 @@ class Vida(Transito, Carreira):
                 if not c.gente:
                     w.por_em_casa(c)
             w.bloquear_carros()
-        novo.casa = m.casa
+        for x in familia:
+            x.casa = m.casa
         w.lotes[m.casa].dinheiro += novo.bolso
         novo.bolso = 0.0
         if antiga:
             w.sujo_lotes.add(antiga.id)
-        self.eventos.append((None, ["mor", novo.publico()]))
+        self.eventos += [(None, ["mor", x.publico()]) for x in familia]
         self.avisar(novo, f"Agora você mora em {w.lotes[m.casa].nome}!")
 
     # ---------- vontade própria ----------
@@ -560,7 +574,7 @@ class Vida(Transito, Carreira):
                 return
         elif m.trab and m.autonomia and m.ocioso > 6 and self._hora_de_ir(m):
             return
-        elif not m.autonomia or m.ocioso < 15 or min(m.nec.values()) > 45:
+        elif not m.autonomia or m.ocioso < (4 if m.solto else 15) or (m.guiado and min(m.nec.values()) > 45):
             return
         m.ocioso = 0.0
         if m.npc and self._hora_de_ir(m):
@@ -571,12 +585,14 @@ class Vida(Transito, Carreira):
             if not o.cat["acoes"] or len(o.uso) >= len(o.cat.get("vagas", (0,))):
                 continue
             l = w.lotes.get(o.lote)
-            if m.npc and l and l.tipo == "casa" and l.id != m.casa:
+            if (m.npc or m.solto) and l and l.tipo == "casa" and l.id != m.casa:
                 continue                                 # vizinho não invade a casa dos outros
             for a in o.cat["acoes"]:
                 c = CAT["acoes"][a]
                 if not c.get("auto") or (not m.npc and (c.get("custo", 0) > 14 or c.get("paga"))):
                     continue
+                if m.solto and c.get("custo") and min(m.nec.values()) > 45:
+                    continue                             # não gasta o dinheiro da casa por capricho
                 valor = self._valor(m, {**c.get("nec", {}), **c.get("fim", {})})
                 if m.npc and c.get("paga") and m.trab:       # já trabalhou no turno; a tarde é livre
                     continue

@@ -1,10 +1,10 @@
 class_name Criacao
-## A tela de criar o personagem e de mudar a aparência.
-static func montar(ui: Interface, ap: Dictionary, nome_fixo := "") -> void:
+## A tela de criar o personagem e de mudar a aparência. Para outros usos, novo traz "titulo", "botao", "t" (o pedido) e "cancelar".
+static func montar(ui: Interface, ap: Dictionary, nome_fixo := "", novo := {}) -> void:
 	if ui.tela_ini: ui.tela_ini.queue_free(); ui.tela_ini = null
 	if ui.tela_cria: ui.tela_cria.queue_free()
 	ui.hud.visible = false; ui.tela_cria = ui.cartao(20, 24); ui.raiz.add_child(ui.tela_cria); ui.tela_cria.position = Vector2(24, 24); var v = ui.vert(9); v.custom_minimum_size.x = 430; ui.tela_cria.add_child(v); var tracos = []; var opcoes = ui.vert(8); var en = ui.campo("Nome", 24)
-	v.add_child(ui.rot("Quem vai morar aqui?" if not nome_fixo else "A aparência de " + nome_fixo, 26, Interface.BARRO, true)); if not nome_fixo: v.add_child(en)
+	v.add_child(ui.rot(novo.get("titulo", "Quem vai morar aqui?") if not nome_fixo else "A aparência de " + nome_fixo, 26, Interface.BARRO, true)); if not nome_fixo: v.add_child(en)
 	v.add_child(opcoes); var desenha = func(eu_: Callable):
 		for c in opcoes.get_children(): c.queue_free()
 		var linha = func(t: String, ch: String, vs: Array, cor: bool):
@@ -21,11 +21,12 @@ static func montar(ui: Interface, ap: Dictionary, nome_fixo := "") -> void:
 			for k in ui.cat.tracos: ft.add_child(ui.ficha(ui.cat.tracos[k].nome, k in tracos, func(): _traco(tracos, k); eu_.call(eu_), ui.cat.tracos[k].desc, 13))
 		dt.call(dt)
 	v.add_child(err); var h = ui.hor(); v.add_child(h); h.add_child(ui.ficha("Sortear", false, func(): ap.merge(Interface.sortear(int(ap.get("base", 0))), true); ui.quer.emit("previa", ap); desenha.call(desenha), "", 15)); h.add_child(ui.mola())
-	h.add_child(ui.forte_botao("Mudar para a cidade" if not nome_fixo else "Pronto", func():
+	if novo.has("cancelar"): h.add_child(ui.ficha("Cancelar", false, novo.cancelar, "", 15))
+	h.add_child(ui.forte_botao(novo.get("botao", "Mudar para a cidade") if not nome_fixo else "Pronto", func():
 		if nome_fixo: ui.quer.emit("aparencia", ap)
 		elif en.text.strip_edges().length() < 2: err.text = "Escolha um nome com pelo menos 2 letras."
 		elif tracos.size() != 2: err.text = "Escolha dois jeitos de ser."
-		else: ui.quer.emit("enviar", {"t": "criar", "nome": en.text, "ap": ap, "tracos": tracos})))
+		else: ui.quer.emit("enviar", {"t": novo.get("t", "criar"), "nome": en.text, "ap": ap, "tracos": tracos})))
 
 static func _traco(t: Array, k: String) -> void:
 	if k in t: t.erase(k)

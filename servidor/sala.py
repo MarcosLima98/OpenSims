@@ -21,7 +21,8 @@ class Sala:
     def __init__(self, mundo, vida=None):
         self.w = mundo
         self.v = vida or Vida(mundo)
-        self.con = {}                      # id do morador -> WebSocket
+        self.con = {}                      # id do morador controlado agora -> WebSocket
+        self.controle = {}                 # id do personagem do jogador -> id de quem ele controla
         self.abertas = 0
         self.ultimo = {}
 
@@ -48,8 +49,8 @@ class Sala:
                         raise Erro("Pedido inválido.")
                     if m is None:
                         m = self._entrar(ws, p)
-                    elif self.con.get(m.id) is ws:
-                        self._pedido(m, p)
+                    elif self.con.get(self.controle[m.id]) is ws:
+                        self._pedido(self.w.moradores[self.controle[m.id]], p)
                 except Erro as e:
                     ws.enviar(js(["erro" if m is None else "aviso", str(e)]))
                 except (ValueError, RecursionError):
@@ -58,12 +59,13 @@ class Sala:
             pass
         finally:
             self.abertas -= 1
-            if m and self.con.get(m.id) is ws:
-                del self.con[m.id]
-                self.v.sair(m)
-                for s in self.w.sistemas.values():
-                    s.saiu(m)
-                self.todos(["saiu", m.id])
+            if m and self.con.get(self.controle[m.id]) is ws:
+                del self.con[self.controle[m.id]]
+                for x in self.w.familia(m):
+                    self.v.sair(x)
+                    for s in self.w.sistemas.values():
+                        s.saiu(x)
+                    self.todos(["saiu", x.id])
                 log.info("%s saiu", m.nome)
             ws.fechar()
 
@@ -81,19 +83,23 @@ class Sala:
                 return None
         else:
             raise Erro("Pedido inválido.")
-        velho = self.con.pop(m.id, None)
+        w = self.w
+        familia = w.familia(m)
+        velho = self.con.pop(self.controle.get(m.id), None)
         if velho:
             velho.enviar(js(["erro", "Você entrou por outra janela."]))
             velho.fechar()
-            self.v.sair(m)
-        if not self.w.livre(*m.quadrado()):
-            self.w.por_na_calcada(m)
-        m.online, m.y, m.ocioso = True, 0.0, 0.0
-        self.todos(["mor", m.publico()])
-        self.con[m.id] = ws
-        w = self.w
-        for s in w.sistemas.values():
-            s.chegou(m)
+            for x in familia:
+                self.v.sair(x)
+        for x in familia:
+            if not w.livre(*x.quadrado()):
+                w.por_na_calcada(x)
+            x.online, x.y, x.ocioso, x.guiado = True, 0.0, 0.0, x is m
+            self.todos(["mor", x.publico()])
+        self.con[m.id], self.controle[m.id] = ws, m.id
+        for x in familia:
+            for s in w.sistemas.values():
+                s.chegou(x)
         ws.enviar(js(["mundo", {
             "voce": m.id, "token": token, "minuto": w.minuto,
             "lotes": [w.lote_publico(l) for l in w.lotes.values()],
@@ -105,6 +111,21 @@ class Sala:
             "eu": painel(self.v, m)}]))
         log.info("%s entrou", m.nome)
         return m
+
+    def _controlar(self, m, id):
+        """O jogador passa a controlar outra pessoa da família. Quem fica segue a própria vontade."""
+        novo = self.w.moradores.get(id) if isinstance(id, int) else None
+        if not novo or novo.npc or novo.mao != m.mao:
+            raise Erro("Essa pessoa não é da sua família.")
+        if novo is m:
+            return
+        if self.v.dirigindo(m) and not self.v.carro_de(m).trilho and abs(self.v.carro_de(m).vel) > 0.8:
+            raise Erro("Pare o carro antes de trocar de pessoa.")
+        ws = self.con.pop(m.id)
+        self.con[novo.id], self.controle[m.mao] = ws, novo.id
+        m.guiado, novo.guiado = False, True
+        m.ocioso = novo.ocioso = 0.0
+        ws.enviar(js(["controle", novo.id, painel(self.v, novo)]))
 
     # ---------- pedidos ----------
     def _pedido(self, m, p):
@@ -148,6 +169,8 @@ class Sala:
         elif t == "aparencia":
             m.ap = w.conferir_aparencia(p.get("ap"))
             self.todos(["ap", m.id, m.ap])
+        elif t == "controlar":
+            return self._controlar(m, p.get("id"))
         elif t == "autonomia":
             m.autonomia = p.get("v") is True
         elif t == "destravar":
@@ -167,6 +190,17 @@ class Sala:
         s = js(d)
         for ws in list(self.con.values()):
             ws.enviar(s)
+
+    def _mandar(self, id, d):
+        """Entrega um evento a quem controla a pessoa. Se ela estiver vivendo sozinha, o recado leva o nome dela."""
+        if id in self.con:
+            return self.con[id].enviar(js(d))
+        m = self.w.moradores.get(id)
+        ws = m and self.con.get(self.controle.get(m.mao))
+        if ws and d[0] == "aviso":
+            ws.enviar(js(["aviso", f"{m.nome}: {d[1]}"]))
+        elif ws and d[0] == "convite":
+            ws.enviar(js(["convite", d[1] and {**d[1], "para": m.nome}]))
 
     def _eu(self, m):
         ws = self.con.get(m.id)
@@ -200,8 +234,8 @@ class Sala:
         for destino, d in v.eventos:
             if destino is None:
                 self.todos(d)
-            elif destino in self.con:
-                self.con[destino].enviar(js(d))
+            else:
+                self._mandar(destino, d)
         v.eventos.clear()
         mudou = []
         for m in w.moradores.values():

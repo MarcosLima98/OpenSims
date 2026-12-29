@@ -104,3 +104,14 @@ func cliques() -> void:
 	ok("aba Carros", await apertar("Carros")); await get_tree().create_timer(0.3).timeout; ok("abriu a loja", await apertar("Ver carros")); await get_tree().create_timer(1.0).timeout; ok("comprou", await apertar("Comprar")); ok("carro na vaga", await ate(func(): return j.carros.values().any(func(c): return c.lote == j.eu.casa), 5))
 	ok("aba Trabalho", await apertar("Trabalho")); await get_tree().create_timer(0.3).timeout; ok("entrou na carreira", await apertar("Entrar")); ok("tem emprego", await ate(func(): return j.eu.trab != null, 5)); var z: Dictionary = j.gente.values().filter(func(q): return q.npc)[0]; ver(z.no.position.x, z.no.position.z, 7, 0.8); await get_tree().create_timer(0.6).timeout; await clique(j.cam.unproject_position(z.no.position + Vector3(0, 1.0, 0)) * get_viewport().get_screen_transform().get_scale()); ok("menu de pessoa", j.ui.menu != null); await foto("c2", 2); j.ui.fechar()
 	j._notification(NOTIFICATION_WM_CLOSE_REQUEST); await get_tree().create_timer(2.0).timeout
+
+## A família: traz uma pessoa nova pela tela de criação, troca de controle e confere que quem ficou vive sozinho.
+func familia() -> void:
+	await entrar(); var parte: Node = j.parte("familia"); var primeira: int = j.voce; ok("um retrato", await ate(func(): return parte.retratos.size() == 1, 5)); await foto("g1", 20)
+	ok("botão de trazer alguém", await apertar("+")); ok("abriu a criação", j.ui.tela_cria != null); await foto("g2", 20)
+	(j.ui.tela_cria.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Rubens"; for t in ["Criativo", "Puxa-assunto"]: await apertar(t)
+	await apertar("Trazer para casa"); ok("chegou", await ate(func(): return parte.retratos.size() == 2, 8)); ok("fechou a criação", j.ui.tela_cria == null and j.previa == null); await get_tree().create_timer(1.0).timeout; await foto("g3", 20)
+	var outra: int = parte.retratos.keys().filter(func(i): return i != primeira)[0]; await clique(parte.retratos[outra].get_global_rect().get_center() * get_viewport().get_screen_transform().get_scale()); ok("trocou com um clique", await ate(func(): return j.voce == outra, 5)); ok("nome no painel", j.ui.nome.text == "Rubens")
+	var de: Vector3 = meu().position; j.rede.enviar({"t": "andar", "x": floori(de.x) + 3, "z": floori(de.z)}); ok("Rubens andou", await ate(func(): return meu().position.distance_to(de) > 2, 8)); await foto("g4", 10)
+	ok("a outra vive sozinha", await ate(func(): return j.eu.sis.familia.gente.any(func(m): return int(m.id) == primeira and m.faz != ""), 25)); await foto("g5", 10)
+	tecla(KEY_1, true); tecla(KEY_1, false); ok("voltou com a tecla 1", await ate(func(): return j.voce == primeira, 5))
